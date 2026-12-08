@@ -118,7 +118,7 @@ $('slipBy').innerHTML = CHECKERS.map(n => `<option>${n}</option>`).join('');
 const POLL_MS = 15000;
 // ===== โปรโมชัน (แก้ตรงนี้) =====
 const XMAS = ['สแตนดี้อะคริลิค (13cm)', 'เซ็ตเข็มกลัด (ต้าเฉิน)', 'เซ็ต Photocard (ได้ครบ3ใบ)']; // คอลคริสมาส: ซื้อครบทั้ง 3 อย่าง อย่างละ N ชิ้น ได้โปสการ์ด N ใบ (นับตามอย่างที่ซื้อน้อยสุด)
-const BAG_THRESHOLD = 300;        // สินค้าคอลเก่า (ทุกอย่างที่ไม่ใช่ 3 ชุดข้างบน) ทุกๆ 300 บาท ได้กระเป๋า 1 ใบ
+const BAG_THRESHOLD = 300;        // ยอดรวมทุกอย่าง ทุกๆ 300 บาท ได้กระเป๋า 1 ใบ
 // ================================             // ดึงหมายเลขจากชีตใหม่ทุกกี่ ms
 
 const logoImg = new Image();
@@ -237,7 +237,7 @@ function gifts(ls) {
   const out = [];
   const postcards = Math.min(...XMAS.map(n => (ls.find(l => l.name === n) || { qty: 0 }).qty));
   if (postcards > 0) out.push({ name: 'โปสการ์ด', qty: postcards });
-  const old = ls.filter(l => !XMAS.includes(l.name)).reduce((s, l) => s + l.total, 0);
+  const old = ls.reduce((s, l) => s + l.total, 0);   // ยอดรวมทุกอย่าง
   const bags = Math.floor(old / BAG_THRESHOLD);
   if (bags > 0) out.push({ name: 'กระเป๋าของแถม', qty: bags });
   return out;
