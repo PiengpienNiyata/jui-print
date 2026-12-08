@@ -95,7 +95,10 @@
       </div>
       <button id="btnPrint" disabled>ปริ้น</button>
     </div>
-    <p style="font-size:13px;color:#666;margin:6px 0">ตัวอย่างใบเสร็จ (กว้าง 384px)</p>
+    <label class="chk"><input id="doPack" type="checkbox" checked> ปริ้นใบจัดของ (1 ใบ ออกก่อนใบเสร็จ)</label>
+    <p style="font-size:13px;color:#666;margin:6px 0">ตัวอย่างใบจัดของ</p>
+    <canvas id="cvPack" width="384" height="200"></canvas>
+    <p style="font-size:13px;color:#666;margin:10px 0 6px">ตัวอย่างใบเสร็จ (กว้าง 384px)</p>
     <canvas id="cv" width="384" height="600"></canvas>
   </div>
 </details>
@@ -308,6 +311,40 @@ function render(canvas, d) {
   g.putImageData(out, 0, 0);
 }
 
+function renderPack(canvas, d) {
+  const W = 384, M = 10;
+  canvas.width = W; canvas.height = 1400;
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, 1400);
+  g.fillStyle = '#000'; g.strokeStyle = '#000';
+  let y = 30;
+  g.textAlign = 'left'; g.font = `700 28px ${FONT}`;
+  g.fillText(`จัดของ คิว ${d.queue ?? '-'}`, M, y);
+  y += 28; g.font = `500 20px ${FONT}`;
+  g.fillText(fit(g, d.name || '-', W - 2 * M), M, y);
+  y += 10; g.lineWidth = 2; g.beginPath(); g.moveTo(M, y); g.lineTo(W - M, y); g.stroke();
+  y += 8;
+  const nameW = W - 2 * M - 36 - 56;
+  g.lineWidth = 1.5;
+  d.lines.forEach(it => {
+    g.font = `500 20px ${FONT}`;
+    const ls = wrap(g, it.name, nameW, 2);
+    g.strokeRect(M + 2, y + 8, 20, 20);                       // ช่องติ๊กว่าจัดแล้ว
+    g.textAlign = 'left';
+    ls.forEach((s, k) => g.fillText(s, M + 36, y + 26 + k * 24));
+    g.textAlign = 'right'; g.font = `700 22px ${FONT}`;
+    g.fillText('x' + it.qty, W - M - 2, y + 26);
+    y += ls.length * 24 + 12;
+  });
+  y += 8; g.lineWidth = 2; g.beginPath(); g.moveTo(M, y); g.lineTo(W - M, y); g.stroke();
+  y += 24; g.textAlign = 'left'; g.font = `500 18px ${FONT}`;
+  g.fillText(`รวม ${d.lines.reduce((s, l) => s + l.qty, 0)} ชิ้น`, M, y);
+  y += 24;
+  const out = g.getImageData(0, 0, W, y);
+  canvas.height = y;
+  g.putImageData(out, 0, 0);
+}
+
 function nowStr() {
   const d = new Date(), p = n => String(n).padStart(2, '0');
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${String(d.getFullYear()).slice(2)} ${p(d.getHours())}:${p(d.getMinutes())}`;
@@ -322,7 +359,9 @@ function receiptData() {
 async function refresh() {
   await logoReady;
   try { await document.fonts.load("20px 'Mali'"); await document.fonts.load("700 20px 'Mali'"); } catch (e) {}
-  render($('cv'), receiptData());
+  const d = receiptData();
+  render($('cv'), d);
+  renderPack($('cvPack'), d);
 }
 
 // ---------- บันทึกลงชีต ----------
@@ -404,13 +443,19 @@ $('btnPrint').onclick = async () => {
     await refresh();
     const c = $('cv');
     const img = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+    if ($('doPack').checked) {
+      status(`กำลังปริ้นใบจัดของ คิว ${cur.queue}...`);
+      const pc = $('cvPack');
+      await printer.print(pc.getContext('2d').getImageData(0, 0, pc.width, pc.height), { dither: 'threshold', intensity: Number($('intensity').value) });
+      await new Promise(r => setTimeout(r, 1500));
+    }
     for (let i = 1; i <= n; i++) {
       status(`กำลังปริ้นคิว ${cur.queue} ใบที่ ${i}/${n}...`);
       await printer.print(img, { dither: 'threshold', intensity: Number($('intensity').value) });
       if (i < n) await new Promise(r => setTimeout(r, 1500));
     }
     try { await api({ action: 'mark', field: 'printed', value: '1', row: String(cur.row) }); } catch (e) {}
-    status(`ปริ้นคิว ${cur.queue} แล้ว ${n} ใบ`);
+    status(`ปริ้นคิว ${cur.queue} แล้ว${$('doPack').checked ? ' ใบจัดของ 1 ใบ +' : ''} ใบเสร็จ ${n} ใบ`);
   } catch (e) { status('ปริ้นไม่สำเร็จ: ' + e.name + ' - ' + e.message); }
   busy = false; $('btnPrint').disabled = false;
   loadAll(true);
