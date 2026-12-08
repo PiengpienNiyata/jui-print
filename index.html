@@ -80,7 +80,10 @@
     <button id="btnAddItem" class="sec">+ เพิ่มสินค้า</button>
     <div id="total"></div>
 
-    <label class="chk"><input id="slip" type="checkbox"> ตรวจสลิปแล้ว</label>
+    <div class="row" style="margin-top:6px">
+      <label class="chk" style="flex:1.2;margin:0"><input id="slip" type="checkbox"> ตรวจสลิปแล้ว</label>
+      <select id="slipBy" title="คนตรวจสลิป"></select>
+    </div>
     <button id="btnSave" class="ok">บันทึกลงชีต</button>
   </div>
 </details>
@@ -110,7 +113,8 @@ const FONT = "'Angsana New', 'AngsanaUPC', 'Taviraj', serif"; // ฟอนต์
 const FS = 1.2;                    // Angsana New ตัวเล็ก ขยายขนาดให้อ่านง่ายบนใบเสร็จ
 const F = (w, px) => `${w} ${Math.round(px * FS)}px ${FONT}`;
 const MAX_QTY = 3;                 // จำนวนต่อรายการสูงสุดใน dropdown (ถ้าในชีตมากกว่านี้จะแสดงตามจริง)
-const SLIP_CHECKER = 'แพง';       // ชื่อที่ขึ้นบนเส้น เมื่อติ๊กตรวจสลิปแล้ว
+const CHECKERS = ['แพง', 'จุย', 'สลิล', 'เร', 'วิเวียน', 'แพท'];   // รายชื่อคนตรวจสลิป (ตัวแรก = ค่าตั้งต้น)
+$('slipBy').innerHTML = CHECKERS.map(n => `<option>${n}</option>`).join('');
 const POLL_MS = 15000;
 // ===== โปรโมชัน (แก้ตรงนี้) =====
 const XMAS = ['สแตนดี้อะคริลิค (13cm)', 'เซ็ตเข็มกลัด (ต้าเฉิน)', 'เซ็ต Photocard (ได้ครบ3ใบ)']; // คอลคริสมาส: ซื้อครบทั้ง 3 อย่าง อย่างละ N ชิ้น ได้โปสการ์ด N ใบ (นับตามอย่างที่ซื้อน้อยสุด)
@@ -126,7 +130,7 @@ let orders = [];            // จากชีต
 let cur = blank();          // ออเดอร์ที่กำลังแก้
 let dirty = false, busy = false;
 
-function blank() { return { row: null, queue: null, name: '', paid: false, slip: false, time: '', items: [{ pid: '', qty: 1 }] }; }
+function blank() { return { row: null, queue: null, name: '', paid: false, slip: false, slipBy: CHECKERS[0], time: '', items: [{ pid: '', qty: 1 }] }; }
 
 // ---------- localStorage (ใส่ try/catch กันเบราว์เซอร์บล็อก) ----------
 const store = {
@@ -183,7 +187,7 @@ function renderQueueSelect() {
 
 function setCurrent(o, markClean = true) {
   cur = {
-    row: o.row, queue: o.queue, name: o.name, paid: o.paid, slip: o.slip, time: o.time,
+    row: o.row, queue: o.queue, name: o.name, paid: o.paid, slip: o.slip, slipBy: o.slipBy || CHECKERS[0], time: o.time,
     items: o.items.map(it => ({ pid: products.findIndex(p => p.name === it.name), qty: it.qty })),
   };
   if (!cur.items.length) cur.items = [{ pid: '', qty: 1 }];
@@ -195,6 +199,7 @@ function setCurrent(o, markClean = true) {
 function syncForm() {
   $('customer').value = cur.name;
   $('slip').checked = cur.slip;
+  $('slipBy').value = cur.slipBy;
   $('cur').textContent = cur.row ? `กำลังดู/แก้: หมายเลข ${cur.queue}` : `หมายเลขใหม่: หมายเลข ${cur.queue ?? nextQueue()} (ยังไม่บันทึกลงชีต)`;
   renderItems();
   refresh();
@@ -311,7 +316,7 @@ function render(canvas, d) {
   y += d.paid ? 60 : 40;
 
   g.textAlign = 'center'; g.font = F(500, 20);
-  if (d.paid) { g.font = F(700, 24); g.fillText(SLIP_CHECKER, W / 2, y - 6); g.font = F(500, 20); }
+  if (d.paid) { g.font = F(700, 24); g.fillText(d.checker, W / 2, y - 6); g.font = F(500, 20); }
   g.lineWidth = 2; g.beginPath(); g.moveTo(110, y); g.lineTo(274, y); g.stroke();
   y += 26;
   if (d.paid) g.fillText('(รับยอดโอนแล้ว)', W / 2, y);
@@ -383,7 +388,7 @@ function receiptData() {
   const ls = lines();
   return {
     queue: cur.queue ?? nextQueue(), time: cur.time || nowStr(), name: $('customer').value.trim(),
-    lines: ls, gifts: gifts(ls), total: ls.reduce((s, l) => s + l.total, 0), paid: $('slip').checked,
+    lines: ls, gifts: gifts(ls), total: ls.reduce((s, l) => s + l.total, 0), paid: $('slip').checked, checker: $('slipBy').value,
   };
 }
 async function refresh() {
@@ -396,9 +401,9 @@ async function refresh() {
 
 // ---------- บันทึกลงชีต ----------
 async function save() {
-  cur.name = $('customer').value.trim(); cur.slip = $('slip').checked;
+  cur.name = $('customer').value.trim(); cur.slip = $('slip').checked; cur.slipBy = $('slipBy').value;
   const data = {
-    row: cur.row, name: cur.name, paid: cur.paid, slip: cur.slip,
+    row: cur.row, name: cur.name, paid: cur.paid, slip: cur.slip, slipBy: cur.slipBy,
     items: cur.items.filter(it => it.pid !== '' && products[it.pid]).map(it => ({ name: products[it.pid].name, qty: it.qty })),
   };
   const r = await api({ action: 'save', data: JSON.stringify(data) });
@@ -434,7 +439,7 @@ $('btnNew').onclick = () => {
   syncForm();
 };
 $('btnAddItem').onclick = () => { cur.items.push({ pid: '', qty: 1 }); markDirty(); renderItems(); };
-['customer', 'slip'].forEach(id => $(id).addEventListener('input', () => { dirty = true; refresh(); }));
+['customer', 'slip', 'slipBy'].forEach(id => $(id).addEventListener('input', () => { dirty = true; refresh(); }));
 $('intensity').oninput = e => { $('iv').textContent = e.target.value; };
 
 $('btnSave').onclick = async () => {
