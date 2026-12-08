@@ -63,13 +63,13 @@
 <details class="card" open>
   <summary>ออเดอร์</summary>
   <div class="body">
-    <label>เลือกคิว</label>
+    <label>เลือกหมายเลข</label>
     <div class="row">
       <button id="btnPrev" class="sec" style="flex:0 0 52px">◀</button>
       <select id="queue"></select>
       <button id="btnNext" class="sec" style="flex:0 0 52px">▶</button>
     </div>
-    <button id="btnNew" class="ok">+ คิวใหม่</button>
+    <button id="btnNew" class="ok">+ หมายเลขใหม่</button>
     <div id="cur"></div>
 
     <label>ชื่อลูกค้า</label>
@@ -113,7 +113,7 @@ const POLL_MS = 15000;
 // ===== โปรโมชัน (แก้ตรงนี้) =====
 const XMAS = ['สแตนดี้อะคริลิค (13cm)', 'เซ็ตเข็มกลัด (ต้าเฉิน)', 'เซ็ต Photocard (ได้ครบ3ใบ)']; // คอลคริสมาส: ซื้อครบทั้ง 3 อย่าง อย่างละ N ชิ้น ได้โปสการ์ด N ใบ (นับตามอย่างที่ซื้อน้อยสุด)
 const BAG_THRESHOLD = 300;        // สินค้าคอลเก่า (ทุกอย่างที่ไม่ใช่ 3 ชุดข้างบน) ทุกๆ 300 บาท ได้กระเป๋า 1 ใบ
-// ================================             // ดึงคิวจากชีตใหม่ทุกกี่ ms
+// ================================             // ดึงหมายเลขจากชีตใหม่ทุกกี่ ms
 
 const logoImg = new Image();
 const logoReady = new Promise(r => { logoImg.onload = r; logoImg.src = LOGO; });
@@ -145,7 +145,7 @@ async function api(params) {
   return j;
 }
 
-// ---------- โหลดคิวจากชีต ----------
+// ---------- โหลดหมายเลขจากชีต ----------
 async function loadAll(silent) {
   if (busy) return;
   try {
@@ -160,7 +160,7 @@ async function loadAll(silent) {
       setCurrent(orders[orders.length - 1], false);
     }
     renderItems();
-    if (!silent) status(`โหลดแล้ว ${orders.length} คิว`);
+    if (!silent) status(`โหลดแล้ว ${orders.length} ออเดอร์`);
   } catch (e) {
     if (!silent) status('โหลดไม่สำเร็จ: ' + e.message);
   }
@@ -173,7 +173,7 @@ function renderQueueSelect() {
   orders.forEach(o => {
     const op = document.createElement('option');
     op.value = o.row;
-    op.textContent = `คิว ${o.queue} · ${o.name || '-'}${o.printed ? ' ✓' : ''}`;
+    op.textContent = `หมายเลข ${o.queue} · ${o.name || '-'}${o.printed ? ' ✓' : ''}`;
     sel.appendChild(op);
   });
   if (keep) sel.value = keep;
@@ -194,7 +194,7 @@ function syncForm() {
   $('customer').value = cur.name;
   $('paid').checked = cur.paid;
   $('slip').checked = cur.slip;
-  $('cur').textContent = cur.row ? `กำลังดู/แก้: คิว ${cur.queue}` : `คิวใหม่: คิว ${cur.queue ?? nextQueue()} (ยังไม่บันทึกลงชีต)`;
+  $('cur').textContent = cur.row ? `กำลังดู/แก้: หมายเลข ${cur.queue}` : `หมายเลขใหม่: หมายเลข ${cur.queue ?? nextQueue()} (ยังไม่บันทึกลงชีต)`;
   renderItems();
   refresh();
 }
@@ -275,7 +275,7 @@ function render(canvas, d) {
   y += L + 30;
 
   g.textAlign = 'center'; g.font = `500 22px ${FONT}`;
-  g.fillText(`Queue : ${d.queue ?? '-'}  [${d.time}]`, W / 2, y);
+  g.fillText(`Number : ${d.queue ?? '-'}  [${d.time}]`, W / 2, y);
   y += 46;
   g.font = `700 38px ${FONT}`;
   g.fillText('Order Juyiy', W / 2, y);
@@ -334,7 +334,7 @@ function renderPack(canvas, d) {
   g.fillStyle = '#000'; g.strokeStyle = '#000';
   let y = 30;
   g.textAlign = 'left'; g.font = `700 28px ${FONT}`;
-  g.fillText(`จัดของ คิว ${d.queue ?? '-'}`, M, y);
+  g.fillText(`จัดของ หมายเลข ${d.queue ?? '-'}`, M, y);
   y += 28; g.font = `500 20px ${FONT}`;
   g.fillText(fit(g, d.name || '-', W - 2 * M), M, y);
   y += 10; g.lineWidth = 2; g.beginPath(); g.moveTo(M, y); g.lineTo(W - M, y); g.stroke();
@@ -413,7 +413,7 @@ async function save() {
 // ---------- ปุ่มต่างๆ ----------
 $('btnLoad').onclick = () => loadAll(false);
 $('queue').onchange = () => {
-  if (dirty && !confirm('ยังไม่ได้บันทึกที่แก้ไว้ ต้องการข้ามไปคิวอื่นไหม?')) { $('queue').value = cur.row || ''; return; }
+  if (dirty && !confirm('ยังไม่ได้บันทึกที่แก้ไว้ ต้องการข้ามไปหมายเลขอื่นไหม?')) { $('queue').value = cur.row || ''; return; }
   const o = orders.find(x => String(x.row) === $('queue').value);
   if (o) setCurrent(o);
 };
@@ -421,13 +421,13 @@ function step(d) {
   const i = orders.findIndex(o => o.row === cur.row);
   const n = orders[Math.min(orders.length - 1, Math.max(0, (i < 0 ? orders.length : i) + d))];
   if (!n) return;
-  if (dirty && !confirm('ยังไม่ได้บันทึกที่แก้ไว้ ต้องการข้ามไปคิวอื่นไหม?')) return;
+  if (dirty && !confirm('ยังไม่ได้บันทึกที่แก้ไว้ ต้องการข้ามไปหมายเลขอื่นไหม?')) return;
   setCurrent(n);
 }
 $('btnPrev').onclick = () => step(-1);
 $('btnNext').onclick = () => step(1);
 $('btnNew').onclick = () => {
-  if (dirty && !confirm('ยังไม่ได้บันทึกที่แก้ไว้ ต้องการสร้างคิวใหม่เลยไหม?')) return;
+  if (dirty && !confirm('ยังไม่ได้บันทึกที่แก้ไว้ ต้องการสร้างหมายเลขใหม่เลยไหม?')) return;
   cur = blank(); cur.queue = nextQueue(); dirty = true;
   syncForm();
 };
@@ -437,7 +437,7 @@ $('intensity').oninput = e => { $('iv').textContent = e.target.value; };
 
 $('btnSave').onclick = async () => {
   busy = true; $('btnSave').disabled = true;
-  try { status('กำลังบันทึก...'); const r = await save(); status(`บันทึกแล้ว คิว ${r.queue}`); }
+  try { status('กำลังบันทึก...'); const r = await save(); status(`บันทึกแล้ว หมายเลข ${r.queue}`); }
   catch (e) { status('บันทึกไม่สำเร็จ: ' + e.message); }
   busy = false; $('btnSave').disabled = false;
 };
@@ -467,29 +467,29 @@ $('btnPrint').onclick = async () => {
   const n = Number($('copies').value) || 1;
   busy = true; $('btnPrint').disabled = true;
   try {
-    if (dirty || !cur.row) { status('กำลังบันทึกก่อนปริ้น...'); await save(); }   // คิวใหม่/ที่แก้ไข บันทึกลงชีตก่อน
+    if (dirty || !cur.row) { status('กำลังบันทึกก่อนปริ้น...'); await save(); }   // หมายเลขใหม่/ที่แก้ไข บันทึกลงชีตก่อน
     await refresh();
     const c = $('cv');
     const img = c.getContext('2d').getImageData(0, 0, c.width, c.height);
     if ($('doPack').checked) {
-      status(`กำลังปริ้นใบจัดของ คิว ${cur.queue}...`);
+      status(`กำลังปริ้นใบจัดของ หมายเลข ${cur.queue}...`);
       const pc = $('cvPack');
       await printer.print(pc.getContext('2d').getImageData(0, 0, pc.width, pc.height), { dither: 'threshold', intensity: Number($('intensity').value) });
       await new Promise(r => setTimeout(r, 1500));
     }
     for (let i = 1; i <= n; i++) {
-      status(`กำลังปริ้นคิว ${cur.queue} ใบที่ ${i}/${n}...`);
+      status(`กำลังปริ้นหมายเลข ${cur.queue} ใบที่ ${i}/${n}...`);
       await printer.print(img, { dither: 'threshold', intensity: Number($('intensity').value) });
       if (i < n) await new Promise(r => setTimeout(r, 1500));
     }
     try { await api({ action: 'mark', field: 'printed', value: '1', row: String(cur.row) }); } catch (e) {}
-    status(`ปริ้นคิว ${cur.queue} แล้ว${$('doPack').checked ? ' ใบจัดของ 1 ใบ +' : ''} ใบเสร็จ ${n} ใบ`);
+    status(`ปริ้นหมายเลข ${cur.queue} แล้ว${$('doPack').checked ? ' ใบจัดของ 1 ใบ +' : ''} ใบเสร็จ ${n} ใบ`);
   } catch (e) { status('ปริ้นไม่สำเร็จ: ' + e.name + ' - ' + e.message); }
   busy = false; $('btnPrint').disabled = false;
   loadAll(true);
 };
 
-// ---------- เริ่มต้น + ดึงคิวจากชีตอัตโนมัติ ----------
+// ---------- เริ่มต้น + ดึงหมายเลขจากชีตอัตโนมัติ ----------
 refresh();
 if ($('apiUrl').value && $('apiKey').value) loadAll(false);
 setInterval(() => { if ($('apiUrl').value && $('apiKey').value) loadAll(true); }, POLL_MS);
