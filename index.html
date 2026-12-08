@@ -84,7 +84,6 @@
       <label class="chk" style="flex:1.2;margin:0"><input id="slip" type="checkbox"> ตรวจสลิปแล้ว</label>
       <select id="slipBy" title="คนตรวจสลิป"></select>
     </div>
-    <button id="btnSave" class="ok">บันทึกลงชีต</button>
   </div>
 </details>
 
@@ -95,13 +94,16 @@
       <div><label>จำนวนใบที่ปริ้น</label>
         <select id="copies"><option selected>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
       </div>
-      <button id="btnPrint" disabled>ปริ้น</button>
     </div>
     <label class="chk"><input id="doPack" type="checkbox" checked> ปริ้นใบจัดของ (1 ใบ ออกก่อนใบเสร็จ)</label>
     <p style="font-size:14px;color:#666;margin:6px 0">ตัวอย่างใบจัดของ</p>
     <canvas id="cvPack" width="384" height="200"></canvas>
     <p style="font-size:14px;color:#666;margin:10px 0 6px">ตัวอย่างใบเสร็จ (กว้าง 384px)</p>
     <canvas id="cv" width="384" height="600"></canvas>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button id="btnSave" class="ok" style="flex:1;margin:0">บันทึกลงชีต</button>
+      <button id="btnPrint" disabled style="flex:1;margin:0">ปริ้น</button>
+    </div>
   </div>
 </details>
 
@@ -323,10 +325,11 @@ function render(canvas, d) {
   if (d.paid) g.fillText('(รับยอดโอนแล้ว)', W / 2, y);
   y += 38;
 
-  g.font = F(500, 13);
-  ['❀หากพบปัญหาเกี่ยวกับออเดอร์ สามารถมาแจ้งได้', 'โดยตรงที่บูธ หรือ ในเพจ Juyiy', 'และไอจี @Juyiy.ig ได้เลยนะคะ❀'].forEach(s => {
-    g.fillText(s, W / 2, y); y += 24;
-  });
+  const FOOT = ['❀หากพบปัญหาเกี่ยวกับออเดอร์', 'สามารถมาแจ้งได้โดยตรงที่บูธ', 'หรือ ในเพจ Juyiy', 'และไอจี @Juyiy.ig ได้เลยนะคะ❀'];
+  let fpx = 20;                                  // ขนาดข้อความท้ายใบ (ปรับตรงนี้) ถ้ากว้างเกินจะลดให้พอดีอัตโนมัติ
+  g.font = F(500, fpx);
+  while (fpx > 10 && Math.max(...FOOT.map(s => g.measureText(s).width)) > W - 2 * M) { fpx--; g.font = F(500, fpx); }
+  FOOT.forEach(s => { g.fillText(s, W / 2, y); y += Math.round(fpx * 1.5); });
   y += 20;
 
   const out = g.getImageData(0, 0, W, y);
