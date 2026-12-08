@@ -30,7 +30,7 @@
   button.x { background: #dc2626; padding: 0; margin: 0; }
   button:disabled { background: #aaa; }
   #status, #cur { padding: 10px; background: #fff7ec; border: 1px solid #e3b57d; border-radius: 8px; white-space: pre-wrap; font-size: 15px; margin: 8px 0; }
-  canvas { border: 1px dashed #999; background: #fff; width: 100%; max-width: 384px; display: block; }
+  canvas { border: 1px dashed #999; background: #fff; max-width: 100%; height: auto; display: block; }
   #total { font-weight: 700; font-size: 20px; margin-top: 8px; }
 </style>
 </head>
@@ -54,6 +54,14 @@
   <div class="body">
     <button id="btnConnect">เชื่อมต่อเครื่องปริ้น</button>
     <button id="btnDisc" class="sec" disabled>ตัดการเชื่อมต่อ</button>
+    <label>ขนาดกระดาษ</label>
+    <select id="paper">
+      <option value="57">57 มม.</option>
+      <option value="58">58 มม.</option>
+      <option value="80">80 มม.</option>
+    </select>
+    <label class="chk"><input id="compact" type="checkbox" checked> ใบเสร็จแบบสั้น (โลโก้เล็ก ระยะห่างแคบ ปริ้นเร็วขึ้น)</label>
+    <div id="paperNote" style="font-size:13px;color:#666;margin-top:4px"></div>
     <label>ความเข้ม (intensity): <b id="iv">93</b>
       <input id="intensity" type="range" min="30" max="255" value="93">
     </label>
@@ -118,6 +126,9 @@ const F = (w, px) => `${w} ${Math.round((px - FONT_DOWN) * FS)}px ${FONT}`;
 const MAX_QTY = 3;                 // จำนวนต่อรายการสูงสุดใน dropdown (ถ้าในชีตมากกว่านี้จะแสดงตามจริง)
 const CHECKERS = ['แพง', 'จุย', 'สลิล', 'เร', 'วิเวียน', 'แพท'];   // รายชื่อคนตรวจสลิป (ตัวแรก = ค่าตั้งต้น)
 $('slipBy').innerHTML = CHECKERS.map(n => `<option>${n}</option>`).join('');
+// ความกว้างใบ (จุด/พิกเซล ที่ 203 dpi) ตามขนาดกระดาษ  57/58 มม. พิมพ์ได้ 48 มม. = 384 จุด, 80 มม. พิมพ์ได้ 72 มม. = 576 จุด
+const PAPER = { '57': 384, '58': 384, '80': 576 };
+const paperW = () => PAPER[$('paper').value] || 384;
 const POLL_MS = 15000;
 // ===== โปรโมชัน (แก้ตรงนี้) =====
 const XMAS = ['สแตนดี้อะคริลิค (13cm)', 'เซ็ตเข็มกลัด (ต้าเฉิน)', 'เซ็ต Photocard (ได้ครบ3ใบ)']; // คอลคริสมาส: ซื้อครบทั้ง 3 อย่าง อย่างละ N ชิ้น ได้โปสการ์ด N ใบ (นับตามอย่างที่ซื้อน้อยสุด)
@@ -272,23 +283,25 @@ function wrap(g, text, maxW, maxLines) {
 }
 
 function render(canvas, d) {
-  const W = 384, M = 10;
+  const W = paperW(), M = 10;
   canvas.width = W; canvas.height = 1400;
   const g = canvas.getContext('2d', { willReadFrequently: true });
   g.fillStyle = '#fff'; g.fillRect(0, 0, W, 1400);
   g.fillStyle = '#000'; g.strokeStyle = '#000';
   let y = 8;
+  const C = $('compact').checked;                 // แบบสั้น
+  const Gp = n => C ? Math.round(n * 0.7) : n;     // ระยะห่างแนวตั้ง
 
-  const L = 130;
+  const L = C ? 90 : 130;
   g.drawImage(logoImg, (W - L) / 2, y, L, L);
-  y += L + 30;
+  y += L + Gp(30);
 
   g.textAlign = 'center'; g.font = F(500, 22);
   g.fillText(`Number : ${d.queue ?? '-'}  [${d.time}]`, W / 2, y);
-  y += 46;
+  y += Gp(46);
   g.font = F(700, 38);
   g.fillText('Order Juyiy', W / 2, y);
-  y += 38;
+  y += Gp(38);
 
   g.textAlign = 'left'; g.font = F(500, 22);
   g.fillText(fit(g, 'Customer Name: ' + d.name, W - 2 * M), M, y);
@@ -302,7 +315,7 @@ function render(canvas, d) {
   d.lines.forEach(it => {
     g.font = F(500, 20);
     const ls = wrap(g, it.name, nameW, 2);
-    const h = ls.length * 28 + 12;
+    const h = ls.length * 28 + Gp(12);
     g.textAlign = 'left';
     ls.forEach((t, k) => g.fillText(t, M + 4, y + 26 + k * 28));
     g.textAlign = 'center'; g.fillText(String(it.qty), xQty + 18, y + 24);
@@ -311,26 +324,26 @@ function render(canvas, d) {
   });
   y += 10;
   g.lineWidth = 2; g.beginPath(); g.moveTo(M, y); g.lineTo(W - M, y); g.stroke();
-  y += 40;
+  y += Gp(40);
 
   g.textAlign = 'left'; g.font = F(700, 30);
   g.fillText('ยอดรวม', M + 4, y);
   g.textAlign = 'right'; g.fillText(d.total.toLocaleString(), W - M - 4, y);
-  y += d.paid ? 60 : 40;
+  y += Gp(d.paid ? 60 : 40);
 
   g.textAlign = 'center'; g.font = F(500, 20);
   if (d.paid) { g.font = F(700, 24); g.fillText(d.checker, W / 2, y - 6); g.font = F(500, 20); }
-  g.lineWidth = 2; g.beginPath(); g.moveTo(110, y); g.lineTo(274, y); g.stroke();
+  g.lineWidth = 2; g.beginPath(); g.moveTo(W / 2 - 82, y); g.lineTo(W / 2 + 82, y); g.stroke();
   y += 26;
   if (d.paid) g.fillText('(รับยอดโอนแล้ว)', W / 2, y);
-  y += 38;
+  y += Gp(38);
 
   const FOOT = ['❀หากพบปัญหาเกี่ยวกับออเดอร์', 'สามารถมาแจ้งได้โดยตรงที่บูธ', 'หรือ ในเพจ Juyiy', 'และไอจี @Juyiy.ig ได้เลยนะคะ❀'];
   let fpx = 20;                                  // ขนาดข้อความท้ายใบ (ปรับตรงนี้) ถ้ากว้างเกินจะลดให้พอดีอัตโนมัติ
   g.font = F(500, fpx);
   while (fpx > 10 && Math.max(...FOOT.map(s => g.measureText(s).width)) > W - 2 * M) { fpx--; g.font = F(500, fpx); }
-  FOOT.forEach(s => { g.fillText(s, W / 2, y); y += Math.round(fpx * 1.5); });
-  y += 20;
+  FOOT.forEach(s => { g.fillText(s, W / 2, y); y += Math.round(fpx * (C ? 1.25 : 1.5)); });
+  y += Gp(20);
 
   const out = g.getImageData(0, 0, W, y);
   canvas.height = y;
@@ -338,7 +351,7 @@ function render(canvas, d) {
 }
 
 function renderPack(canvas, d) {
-  const W = 384, M = 10;
+  const W = paperW(), M = 10;
   canvas.width = W; canvas.height = 1400;
   const g = canvas.getContext('2d', { willReadFrequently: true });
   g.fillStyle = '#fff'; g.fillRect(0, 0, W, 1400);
@@ -401,6 +414,9 @@ async function refresh() {
   const d = receiptData();
   render($('cv'), d);
   renderPack($('cvPack'), d);
+  const pw = paperW();
+  $('cv').style.width = pw + 'px'; $('cvPack').style.width = pw + 'px';
+  $('paperNote').textContent = `ใบกว้าง ${pw} จุด` + (pw > 384 ? ' (เครื่อง MXW01 พิมพ์ได้กว้าง 384 จุด ถ้าเลือก 80 มม. ใบอาจถูกย่อหรือตัด ให้ใช้กับเครื่อง 80 มม. เท่านั้น)' : '');
 }
 
 // ---------- บันทึกลงชีต ----------
@@ -443,7 +459,9 @@ $('btnNew').onclick = () => {
   syncForm();
 };
 $('btnAddItem').onclick = () => { cur.items.push({ pid: '', qty: 1 }); markDirty(); renderItems(); };
-['customer', 'slip', 'slipBy'].forEach(id => $(id).addEventListener('input', () => { dirty = true; refresh(); }));
+['customer', 'slip', 'slipBy', 'compact'].forEach(id => $(id).addEventListener('input', () => { dirty = true; refresh(); }));
+$('paper').value = store.get('juyiy_paper') || '57';
+$('paper').onchange = () => { store.set('juyiy_paper', $('paper').value); refresh(); };
 $('intensity').oninput = e => { $('iv').textContent = e.target.value; };
 
 $('btnSave').onclick = async () => {
@@ -482,19 +500,24 @@ $('btnPrint').onclick = async () => {
     await refresh();
     const c = $('cv');
     const img = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+    const times = [];
     if ($('doPack').checked) {
       status(`กำลังปริ้นใบจัดของ หมายเลข ${cur.queue}...`);
       const pc = $('cvPack');
+      const t1 = performance.now();
       await printer.print(pc.getContext('2d').getImageData(0, 0, pc.width, pc.height), { dither: 'threshold', intensity: Number($('intensity').value) });
-      await new Promise(r => setTimeout(r, 1500));
+      times.push(`ใบจัดของ ${((performance.now() - t1) / 1000).toFixed(1)} วิ`);
+      await new Promise(r => setTimeout(r, 400));
     }
     for (let i = 1; i <= n; i++) {
       status(`กำลังปริ้นหมายเลข ${cur.queue} ใบที่ ${i}/${n}...`);
+      const t0 = performance.now();
       await printer.print(img, { dither: 'threshold', intensity: Number($('intensity').value) });
-      if (i < n) await new Promise(r => setTimeout(r, 1500));
+      times.push(`ใบเสร็จ ${((performance.now() - t0) / 1000).toFixed(1)} วิ`);
+      if (i < n) await new Promise(r => setTimeout(r, 400));
     }
     try { await api({ action: 'mark', field: 'printed', value: '1', row: String(cur.row) }); } catch (e) {}
-    status(`ปริ้นหมายเลข ${cur.queue} แล้ว${$('doPack').checked ? ' ใบจัดของ 1 ใบ +' : ''} ใบเสร็จ ${n} ใบ`);
+    status(`ปริ้นหมายเลข ${cur.queue} แล้ว${$('doPack').checked ? ' ใบจัดของ 1 ใบ +' : ''} ใบเสร็จ ${n} ใบ\nเวลาที่ใช้: ${times.join(' / ')}`);
   } catch (e) { status('ปริ้นไม่สำเร็จ: ' + e.name + ' - ' + e.message); }
   busy = false; $('btnPrint').disabled = false;
   loadAll(true);
