@@ -109,7 +109,13 @@ const $ = id => document.getElementById(id);
 const status = t => { $('status').textContent = 'สถานะ: ' + t; };
 const FONT = "'Mali', sans-serif"; // ใช้ฟอนต์ Mali ตัวเดียวทั้งใบ
 const MAX_QTY = 3;                 // จำนวนต่อรายการสูงสุดใน dropdown (ถ้าในชีตมากกว่านี้จะแสดงตามจริง)
-const POLL_MS = 15000;             // ดึงคิวจากชีตใหม่ทุกกี่ ms
+const POLL_MS = 15000;
+// ===== โปรโมชัน (แก้ตรงนี้) =====
+const XMAS = ['สแตนดี้อะคริลิค (13cm)', 'เซ็ตเข็มกลัด (ต้าเฉิน)', 'เซ็ต Photocard (ได้ครบ3ใบ)']; // ชุดที่สั่งแล้วได้โปสการ์ด
+const POSTCARD_PER_QTY = false;   // false = แถมโปสการ์ด 1 ใบต่อออเดอร์ / true = แถมตามจำนวนชิ้นของชุดข้างบน
+const BAG_THRESHOLD = 300;        // สินค้าคอลเก่า (ทุกอย่างที่ไม่ใช่ชุดข้างบน) ครบเท่านี้ได้กระเป๋า
+const BAG_PER_MULTIPLE = false;   // false = แถม 1 ใบต่อออเดอร์ / true = ทุกๆ 300 ได้ 1 ใบ
+// ================================             // ดึงคิวจากชีตใหม่ทุกกี่ ms
 
 const logoImg = new Image();
 const logoReady = new Promise(r => { logoImg.onload = r; logoImg.src = LOGO; });
@@ -223,9 +229,19 @@ function lines() {
     name: products[it.pid].name, qty: it.qty, total: it.qty * products[it.pid].price,
   }));
 }
+function gifts(ls) {
+  const out = [];
+  const xmasQty = ls.filter(l => XMAS.includes(l.name)).reduce((s, l) => s + l.qty, 0);
+  if (xmasQty > 0) out.push({ name: 'โปสการ์ด', qty: POSTCARD_PER_QTY ? xmasQty : 1 });
+  const old = ls.filter(l => !XMAS.includes(l.name)).reduce((s, l) => s + l.total, 0);
+  if (old >= BAG_THRESHOLD) out.push({ name: 'กระเป๋าของแถม', qty: BAG_PER_MULTIPLE ? Math.floor(old / BAG_THRESHOLD) : 1 });
+  return out;
+}
 function updateTotal() {
   const t = lines().reduce((s, l) => s + l.total, 0);
-  $('total').textContent = 'ยอดรวม: ' + t.toLocaleString() + ' บาท';
+  const gs = gifts(lines());
+  $('total').textContent = 'ยอดรวม: ' + t.toLocaleString() + ' บาท' + (gs.length ? '\nของแถม: ' + gs.map(g => `${g.name} x${g.qty}`).join(', ') : '');
+  $('total').style.whiteSpace = 'pre-wrap';
 }
 function markDirty() { dirty = true; updateTotal(); refresh(); }
 
@@ -337,6 +353,19 @@ function renderPack(canvas, d) {
     y += ls.length * 24 + 12;
   });
   y += 8; g.lineWidth = 2; g.beginPath(); g.moveTo(M, y); g.lineTo(W - M, y); g.stroke();
+  if (d.gifts.length) {
+    y += 28; g.textAlign = 'left'; g.font = `700 22px ${FONT}`;
+    g.fillText('ของแถม', M, y);
+    g.lineWidth = 1.5;
+    d.gifts.forEach(gf => {
+      y += 8;
+      g.strokeRect(M + 2, y + 8, 20, 20);
+      g.textAlign = 'left'; g.font = `500 20px ${FONT}`; g.fillText(gf.name, M + 36, y + 26);
+      g.textAlign = 'right'; g.font = `700 22px ${FONT}`; g.fillText('x' + gf.qty, W - M - 2, y + 26);
+      y += 30;
+    });
+    y += 4; g.lineWidth = 2; g.beginPath(); g.moveTo(M, y); g.lineTo(W - M, y); g.stroke();
+  }
   y += 24; g.textAlign = 'left'; g.font = `500 18px ${FONT}`;
   g.fillText(`รวม ${d.lines.reduce((s, l) => s + l.qty, 0)} ชิ้น`, M, y);
   y += 24;
@@ -353,7 +382,7 @@ function receiptData() {
   const ls = lines();
   return {
     queue: cur.queue ?? nextQueue(), time: cur.time || nowStr(), name: $('customer').value.trim(),
-    lines: ls, total: ls.reduce((s, l) => s + l.total, 0), paid: $('paid').checked,
+    lines: ls, gifts: gifts(ls), total: ls.reduce((s, l) => s + l.total, 0), paid: $('paid').checked,
   };
 }
 async function refresh() {
