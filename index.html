@@ -80,7 +80,6 @@
     <button id="btnAddItem" class="sec">+ เพิ่มสินค้า</button>
     <div id="total"></div>
 
-    <label class="chk"><input id="paid" type="checkbox"> โอนเงินแล้ว</label>
     <label class="chk"><input id="slip" type="checkbox"> ตรวจสลิปแล้ว</label>
     <button id="btnSave" class="ok">บันทึกลงชีต</button>
   </div>
@@ -192,7 +191,6 @@ function setCurrent(o, markClean = true) {
 
 function syncForm() {
   $('customer').value = cur.name;
-  $('paid').checked = cur.paid;
   $('slip').checked = cur.slip;
   $('cur').textContent = cur.row ? `กำลังดู/แก้: หมายเลข ${cur.queue}` : `หมายเลขใหม่: หมายเลข ${cur.queue ?? nextQueue()} (ยังไม่บันทึกลงชีต)`;
   renderItems();
@@ -381,7 +379,7 @@ function receiptData() {
   const ls = lines();
   return {
     queue: cur.queue ?? nextQueue(), time: cur.time || nowStr(), name: $('customer').value.trim(),
-    lines: ls, gifts: gifts(ls), total: ls.reduce((s, l) => s + l.total, 0), paid: $('paid').checked,
+    lines: ls, gifts: gifts(ls), total: ls.reduce((s, l) => s + l.total, 0), paid: $('slip').checked,
   };
 }
 async function refresh() {
@@ -394,7 +392,7 @@ async function refresh() {
 
 // ---------- บันทึกลงชีต ----------
 async function save() {
-  cur.name = $('customer').value.trim(); cur.paid = $('paid').checked; cur.slip = $('slip').checked;
+  cur.name = $('customer').value.trim(); cur.slip = $('slip').checked;
   const data = {
     row: cur.row, name: cur.name, paid: cur.paid, slip: cur.slip,
     items: cur.items.filter(it => it.pid !== '' && products[it.pid]).map(it => ({ name: products[it.pid].name, qty: it.qty })),
@@ -432,7 +430,7 @@ $('btnNew').onclick = () => {
   syncForm();
 };
 $('btnAddItem').onclick = () => { cur.items.push({ pid: '', qty: 1 }); markDirty(); renderItems(); };
-['customer', 'paid', 'slip'].forEach(id => $(id).addEventListener('input', () => { dirty = true; refresh(); }));
+['customer', 'slip'].forEach(id => $(id).addEventListener('input', () => { dirty = true; refresh(); }));
 $('intensity').oninput = e => { $('iv').textContent = e.target.value; };
 
 $('btnSave').onclick = async () => {
