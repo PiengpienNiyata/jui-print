@@ -111,7 +111,8 @@ const $ = id => document.getElementById(id);
 const status = t => { $('status').textContent = 'สถานะ: ' + t; };
 const FONT = "'Angsana New', 'AngsanaUPC', 'Taviraj', serif"; // ฟอนต์ตัวเดียวทั้งใบ (เครื่องที่ไม่มี Angsana New จะใช้ Taviraj แทน)
 const FS = 1.2;                    // Angsana New ตัวเล็ก ขยายขนาดให้อ่านง่ายบนใบเสร็จ
-const F = (w, px) => `${w} ${Math.round(px * FS)}px ${FONT}`;
+const FONT_DOWN = 1;               // ลดขนาดตัวอักษรบนใบเสร็จ/ใบจัดของทั้งหมดลงเท่านี้ (หน่วยฐาน ก่อนคูณ FS)
+const F = (w, px) => `${w} ${Math.round((px - FONT_DOWN) * FS)}px ${FONT}`;
 const MAX_QTY = 3;                 // จำนวนต่อรายการสูงสุดใน dropdown (ถ้าในชีตมากกว่านี้จะแสดงตามจริง)
 const CHECKERS = ['แพง', 'จุย', 'สลิล', 'เร', 'วิเวียน', 'แพท'];   // รายชื่อคนตรวจสลิป (ตัวแรก = ค่าตั้งต้น)
 $('slipBy').innerHTML = CHECKERS.map(n => `<option>${n}</option>`).join('');
