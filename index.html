@@ -111,10 +111,8 @@ const FONT = "'Mali', sans-serif"; // ใช้ฟอนต์ Mali ตัวเ
 const MAX_QTY = 3;                 // จำนวนต่อรายการสูงสุดใน dropdown (ถ้าในชีตมากกว่านี้จะแสดงตามจริง)
 const POLL_MS = 15000;
 // ===== โปรโมชัน (แก้ตรงนี้) =====
-const XMAS = ['สแตนดี้อะคริลิค (13cm)', 'เซ็ตเข็มกลัด (ต้าเฉิน)', 'เซ็ต Photocard (ได้ครบ3ใบ)']; // ชุดที่สั่งแล้วได้โปสการ์ด
-const POSTCARD_PER_QTY = false;   // false = แถมโปสการ์ด 1 ใบต่อออเดอร์ / true = แถมตามจำนวนชิ้นของชุดข้างบน
-const BAG_THRESHOLD = 300;        // สินค้าคอลเก่า (ทุกอย่างที่ไม่ใช่ชุดข้างบน) ครบเท่านี้ได้กระเป๋า
-const BAG_PER_MULTIPLE = false;   // false = แถม 1 ใบต่อออเดอร์ / true = ทุกๆ 300 ได้ 1 ใบ
+const XMAS = ['สแตนดี้อะคริลิค (13cm)', 'เซ็ตเข็มกลัด (ต้าเฉิน)', 'เซ็ต Photocard (ได้ครบ3ใบ)']; // คอลคริสมาส: ซื้อครบทั้ง 3 อย่าง อย่างละ N ชิ้น ได้โปสการ์ด N ใบ (นับตามอย่างที่ซื้อน้อยสุด)
+const BAG_THRESHOLD = 300;        // สินค้าคอลเก่า (ทุกอย่างที่ไม่ใช่ 3 ชุดข้างบน) ทุกๆ 300 บาท ได้กระเป๋า 1 ใบ
 // ================================             // ดึงคิวจากชีตใหม่ทุกกี่ ms
 
 const logoImg = new Image();
@@ -231,10 +229,11 @@ function lines() {
 }
 function gifts(ls) {
   const out = [];
-  const xmasQty = ls.filter(l => XMAS.includes(l.name)).reduce((s, l) => s + l.qty, 0);
-  if (xmasQty > 0) out.push({ name: 'โปสการ์ด', qty: POSTCARD_PER_QTY ? xmasQty : 1 });
+  const postcards = Math.min(...XMAS.map(n => (ls.find(l => l.name === n) || { qty: 0 }).qty));
+  if (postcards > 0) out.push({ name: 'โปสการ์ด', qty: postcards });
   const old = ls.filter(l => !XMAS.includes(l.name)).reduce((s, l) => s + l.total, 0);
-  if (old >= BAG_THRESHOLD) out.push({ name: 'กระเป๋าของแถม', qty: BAG_PER_MULTIPLE ? Math.floor(old / BAG_THRESHOLD) : 1 });
+  const bags = Math.floor(old / BAG_THRESHOLD);
+  if (bags > 0) out.push({ name: 'กระเป๋าของแถม', qty: bags });
   return out;
 }
 function updateTotal() {
