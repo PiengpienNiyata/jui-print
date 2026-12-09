@@ -3,110 +3,134 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BLE printer test</title>
+<title>BLE printer test v2</title>
 <style>
 body{font-family:sans-serif;background:#fecc91;padding:12px;max-width:560px;margin:auto}
-button,select{font-size:16px;padding:12px;margin:4px 0;width:100%;border-radius:8px;border:1px solid #888}
+button,select{font-size:16px;padding:10px;margin:3px 0;width:100%;border-radius:8px;border:1px solid #888}
+label{display:block;font-size:14px;margin-top:6px}
 pre{background:#fff;padding:8px;white-space:pre-wrap;font-size:12px;min-height:220px;border-radius:8px}
-h3{margin:4px 0 8px}
 </style>
 </head>
 <body>
-<h3>ทดสอบเครื่องพิมพ์ BLE (M221)</h3>
-<button id="bConn">1) เชื่อมต่อ (เลือกเครื่องจากรายการ)</button>
+<h3>ทดสอบ M221 (v2)</h3>
+<button id="bConn">1) เชื่อมต่อ</button>
+
+<label>ขนาดก้อนข้อมูล (bytes)
+<select id="chunk"><option>20</option><option>100</option><option selected>180</option><option>240</option></select></label>
+<label>หน่วงระหว่างก้อน (ms)
+<select id="delay"><option>5</option><option selected>10</option><option>20</option><option>40</option></select></label>
+<label>รูปแบบคำสั่ง
+<select id="mode">
+<option value="A">A: ESC/POS ล้วน (GS v 0)</option>
+<option value="B">B: ESC/POS + หัว/ท้ายแบบ Phomemo (เดา)</option>
+</select></label>
+<label>วิธีเขียน
+<select id="wtype"><option value="auto">ไม่รอตอบ (เร็ว)</option><option value="resp">รอตอบทุกก้อน (ช้ากว่า)</option></select></label>
 <label>ความกว้างภาพ (dots)
-<select id="w"><option value="576">576 (80 mm)</option><option value="560">560</option><option value="384">384 (58 mm)</option></select></label>
-<button id="bText" disabled>2) พิมพ์ข้อความทดสอบ (ESC/POS ตัวอักษร)</button>
-<button id="bImg" disabled>3) พิมพ์ภาพทดสอบ (raster)</button>
+<select id="w"><option value="456" selected>456 (57 mm เต็ม)</option><option value="432">432 (54 mm เผื่อขอบ)</option><option value="384">384 (48 mm)</option><option value="576">576 (80 mm)</option></select></label>
+
+<button id="bText" disabled>2) พิมพ์ข้อความทดสอบ</button>
+<button id="bImg" disabled>3) พิมพ์ภาพทดสอบ</button>
+<button id="bFeed" disabled>4) สั่งเลื่อนกระดาษ (feed)</button>
 <button id="bDis" disabled>ตัดการเชื่อมต่อ</button>
 <pre id="log"></pre>
+
 <script>
-const OPT=[0xff00,0xfee7,0xae30,0x18f0,0xffe0,0xfff0,0xff12,0xfe59,0xfd00,0xfa00,
- '49535343-fe7d-4ae5-8fa9-9fafd205e455','e7810a71-73ae-499d-8c15-faa9aef0c3f2'];
-let dev=null,ch=null;
+const OPT=[0xff00,0xfee7,0xae30,0x18f0,0xffe0,0xfff0,0xff12,0xfe59];
+let dev=null,ch=null,busy=false;
 const $=id=>document.getElementById(id);
 const log=m=>{$('log').textContent+=m+'\n';};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const hex=d=>[...new Uint8Array(d.buffer)].map(b=>b.toString(16).padStart(2,'0')).join(' ');
+
+function setBtns(on){['bText','bImg','bFeed','bDis'].forEach(i=>$(i).disabled=!on);}
 
 $('bConn').onclick=async()=>{
   try{
-    if(!navigator.bluetooth){log('เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth (ใช้ Chrome บน Android)');return;}
     dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:OPT});
-    log('เลือก: '+(dev.name||'(ไม่มีชื่อ)'));
     const srv=await dev.gatt.connect();
-    let svcs=[];
-    try{svcs=await srv.getPrimaryServices();}
-    catch(e){log('อ่าน service ไม่ได้: '+e.message+'\n(เครื่องอาจใช้ service ที่ไม่อยู่ในรายการที่เราขอไว้)');return;}
-    const cands=[];
-    for(const sv of svcs){
-      log('service '+sv.uuid);
-      const cs=await sv.getCharacteristics();
-      for(const c of cs){
-        const p=c.properties;
-        const f=['read','write','writeWithoutResponse','notify'].filter(k=>p[k]).join(',');
-        log('  char '+c.uuid+' ['+f+']');
-        if(p.write||p.writeWithoutResponse)cands.push(c);
-      }
-    }
-    ch=cands.find(c=>c.uuid.startsWith('0000ff02'))||cands[0]||null;
-    if(!ch){log('ไม่พบ characteristic ที่เขียนได้');return;}
-    log('>> ใช้เขียนที่: '+ch.uuid);
-    $('bText').disabled=$('bImg').disabled=$('bDis').disabled=false;
-    dev.addEventListener('gattserverdisconnected',()=>log('หลุดการเชื่อมต่อ'));
+    const svc=await srv.getPrimaryService(0xff00);
+    ch=await svc.getCharacteristic(0xff02);
+    try{
+      const n=await svc.getCharacteristic(0xff03);
+      await n.startNotifications();
+      n.addEventListener('characteristicvaluechanged',e=>log('<< เครื่องตอบ: '+hex(e.target.value)));
+      log('ฟังข้อความตอบกลับจาก ff03 แล้ว');
+    }catch(e){log('ฟัง ff03 ไม่ได้: '+e.message);}
+    try{
+      const r=await (await svc.getCharacteristic(0xff01)).readValue();
+      log('ff01 อ่านได้: '+hex(r));
+    }catch(e){}
+    log('เชื่อมต่อแล้ว: '+(dev.name||''));
+    setBtns(true);
+    dev.addEventListener('gattserverdisconnected',()=>{log('หลุดการเชื่อมต่อ');setBtns(false);});
   }catch(e){log('ผิดพลาด: '+e.name+' - '+e.message);}
 };
-
 $('bDis').onclick=()=>{if(dev&&dev.gatt.connected)dev.gatt.disconnect();};
 
 async function send(bytes){
+  const size=parseInt($('chunk').value),dl=parseInt($('delay').value);
+  const useResp=$('wtype').value==='resp'||!ch.properties.writeWithoutResponse;
   const t0=performance.now();
-  const useNoResp=ch.properties.writeWithoutResponse;
-  for(let i=0;i<bytes.length;i+=100){
-    const part=bytes.slice(i,i+100);
-    if(useNoResp)await ch.writeValueWithoutResponse(part);
-    else await ch.writeValue(part);
-    if(useNoResp)await sleep(8);
+  for(let i=0;i<bytes.length;i+=size){
+    const part=bytes.slice(i,i+size);
+    if(useResp)await ch.writeValueWithResponse(part);
+    else{await ch.writeValueWithoutResponse(part);await sleep(dl);}
   }
   return Math.round(performance.now()-t0);
 }
 
-$('bText').onclick=async()=>{
-  try{
-    const enc=new TextEncoder();
-    const data=new Uint8Array([0x1b,0x40,...enc.encode('HELLO 80MM TEST\n1234567890123456789012345678901234567890\n\n\n\n')]);
-    const ms=await send(data);
-    log('ส่งข้อความแล้ว ('+ms+' ms) ถ้าไม่มีอะไรออกมาแปลว่าเครื่องไม่รับ ESC/POS ข้อความตรงๆ');
-  }catch(e){log('ผิดพลาด: '+e.message);}
-};
+async function run(fn){
+  if(busy){log('กำลังส่งอยู่ รอก่อน');return;}
+  busy=true;setBtns(false);
+  try{await fn();}catch(e){log('ผิดพลาด: '+e.message);}
+  busy=false;if(dev&&dev.gatt.connected)setBtns(true);
+}
 
-$('bImg').onclick=async()=>{
-  try{
-    const W=parseInt($('w').value),H=240;
-    const cv=document.createElement('canvas');cv.width=W;cv.height=H;
-    const g=cv.getContext('2d');
-    g.fillStyle='#fff';g.fillRect(0,0,W,H);
-    g.fillStyle='#000';
-    g.lineWidth=4;g.strokeRect(2,2,W-4,H-4);
-    g.font='bold 40px sans-serif';g.fillText('Juyiy test '+W+'px',20,60);
-    g.font='28px sans-serif';g.fillText('ทดสอบภาษาไทย 1234567890',20,110);
-    g.fillText('ซ้ายสุด <-- กว้าง '+W+' --> ขวาสุด',20,160);
-    for(let x=0;x<W;x+=48)g.fillRect(x,190,24,30);
-    const id=g.getImageData(0,0,W,H).data;
-    const bpr=Math.ceil(W/8);
-    const body=new Uint8Array(bpr*H);
-    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-      const i=(y*W+x)*4;
-      const lum=0.299*id[i]+0.587*id[i+1]+0.114*id[i+2];
-      if(lum<128)body[y*bpr+(x>>3)]|=0x80>>(x&7);
-    }
-    const head=[0x1b,0x40,0x1d,0x76,0x30,0x00,bpr&255,bpr>>8,H&255,H>>8];
-    const tail=[0x0a,0x0a,0x0a,0x0a];
-    const all=new Uint8Array(head.length+body.length+tail.length);
-    all.set(head,0);all.set(body,head.length);all.set(tail,head.length+body.length);
-    const ms=await send(all);
-    log('ส่งภาพแล้ว '+all.length+' bytes ใช้เวลาส่ง '+ms+' ms (เวลาที่เหลือคือเครื่องพิมพ์เอง)');
-  }catch(e){log('ผิดพลาด: '+e.message);}
-};
+const PH_HEAD=[0x1b,0x40,0x1b,0x61,0x01,0x1f,0x11,0x02,0x04];
+const PH_TAIL=[0x1b,0x64,0x02,0x1b,0x64,0x02,0x1f,0x11,0x08,0x1f,0x11,0x0e,0x1f,0x11,0x07,0x1f,0x11,0x09];
+
+function wrap(raster){
+  if($('mode').value==='B')return [...PH_HEAD,...raster,...PH_TAIL];
+  return [0x1b,0x40,...raster,0x0a,0x0a,0x0a,0x0a];
+}
+
+$('bText').onclick=()=>run(async()=>{
+  const enc=new TextEncoder();
+  const data=new Uint8Array([0x1b,0x40,...enc.encode('HELLO 80MM TEST\n1234567890123456789012345678901234567890\n\n\n\n')]);
+  const ms=await send(data);
+  log('ส่งข้อความแล้ว ('+ms+' ms)');
+});
+
+$('bFeed').onclick=()=>run(async()=>{
+  const ms=await send(new Uint8Array([0x1b,0x64,0x05]));
+  log('ส่งคำสั่ง feed 5 บรรทัด ('+ms+' ms)');
+});
+
+$('bImg').onclick=()=>run(async()=>{
+  const W=parseInt($('w').value),H=240;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const g=cv.getContext('2d');
+  g.fillStyle='#fff';g.fillRect(0,0,W,H);
+  g.fillStyle='#000';
+  g.lineWidth=4;g.strokeRect(2,2,W-4,H-4);
+  g.font='bold 40px sans-serif';g.fillText('Juyiy test '+W+'px',20,60);
+  g.font='28px sans-serif';g.fillText('ทดสอบภาษาไทย 1234567890',20,110);
+  g.fillText('ซ้ายสุด <-- กว้าง '+W+' --> ขวาสุด',20,160);
+  for(let x=0;x<W;x+=48)g.fillRect(x,190,24,30);
+  const id=g.getImageData(0,0,W,H).data;
+  const bpr=Math.ceil(W/8);
+  const body=new Uint8Array(bpr*H);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const i=(y*W+x)*4;
+    const lum=0.299*id[i]+0.587*id[i+1]+0.114*id[i+2];
+    if(lum<128)body[y*bpr+(x>>3)]|=0x80>>(x&7);
+  }
+  const raster=[0x1d,0x76,0x30,0x00,bpr&255,bpr>>8,H&255,H>>8,...body];
+  const all=new Uint8Array(wrap(raster));
+  const ms=await send(all);
+  log('ส่งภาพ ['+$('mode').value+' / ก้อน '+$('chunk').value+' / หน่วง '+$('delay').value+'] '+all.length+' bytes ใช้เวลาส่ง '+ms+' ms');
+});
 </script>
 </body>
 </html>
