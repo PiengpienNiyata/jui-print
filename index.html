@@ -79,7 +79,7 @@
     <label>ขนาดก้อนข้อมูล (bytes)</label>
     <select id="chunk"><option>20</option><option>100</option><option selected>180</option><option>240</option></select>
     <label>หน่วงระหว่างก้อน (ms)</label>
-    <select id="delay"><option>0</option><option>5</option><option>10</option><option>15</option><option>20</option><option selected>25</option><option>30</option><option>40</option></select>
+    <select id="delay"><option>0</option><option>5</option><option selected>10</option><option>15</option><option>20</option><option>25</option><option>30</option><option>40</option></select>
     <p style="font-size:13px;color:#666;margin:4px 0">ยิ่งน้อยยิ่งเร็ว ถ้าภาพเริ่มเลื่อน/เละให้เพิ่มทีละขั้น ดูบรรทัด "เครื่องให้รอ" ในสถานะหลังปริ้น: ถ้าขึ้นเลขเยอะ แปลว่าเครื่องพิมพ์ช้ากว่าการส่งอยู่แล้ว การลดค่านี้อีกไม่ช่วย</p>
     <label>แบ่งส่งภาพทุกกี่แถว (0 = ส่งทีเดียว; ถ้าใบยาวแล้วภาพเละให้ลอง 300)</label>
     <input id="splitRows" type="number" min="0" step="50" value="0">
@@ -95,7 +95,7 @@
 <details class="card" open>
   <summary>QR รับเงิน (ล็อกยอด)</summary>
   <div class="body">
-    <label class="chk"><input id="qrOn" type="checkbox" checked> พิมพ์ QR ท้ายใบเสร็จ (เมื่อยังไม่ตรวจสลิป)</label>
+    <label class="chk"><input id="qrOn" type="checkbox"> พิมพ์ QR ท้ายใบเสร็จ (ปิดอยู่ — ใช้ปุ่ม "พิมพ์แค่คิวอาโค้ด" แทน)</label>
     <label>QR รับเงินของร้านฝังไว้ในหน้านี้แล้ว (ไม่ต้องตั้งค่า) — ถ้าจะเปลี่ยนไปใช้ QR อื่น เลือกรูปได้ (อ่านรหัสจากรูปในเครื่อง ไม่ส่งออกไปที่ไหน)</label>
     <input id="qrFile" type="file" accept="image/*">
     <button id="qrReset" class="sec" type="button">กลับไปใช้ QR ที่ฝังไว้</button>
@@ -385,7 +385,7 @@ function render(canvas, d) {
   FOOT.forEach(s => { g.fillText(s, W / 2, y); y += Math.round(fpx * (C ? 1.25 : 1.5)); });
   y += Gp(20);
 
-  if (d.qr) y = drawQrBlock(g, W, d, y, Gp);
+  if (d.qr && $('qrOn').checked) y = drawQrBlock(g, W, d, y, Gp);
 
   const out = g.getImageData(0, 0, W, y);
   canvas.height = y;
@@ -473,7 +473,7 @@ function nowStr() {
   const d = new Date(), p = n => String(n).padStart(2, '0');
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${String(d.getFullYear()).slice(2)} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
-const qrReady = d => $('qrOn').checked && qrBase && qrlib && !d.paid && d.total > 0;
+const qrReady = d => qrBase && qrlib && !d.paid && d.total > 0;
 function receiptData() {
   const ls = lines();
   const d = {
@@ -540,7 +540,7 @@ $('paper').value = store.get('juyiy_paper') || '57';
 if (!$('paper').value) $('paper').value = '57';
 $('ptype').value = store.get('juyiy_ptype') || 'm221';
 ['chunk', 'delay', 'splitRows', 'feedLines', 'contentW', 'padLeft'].forEach(id => {     // จำค่าตั้งส่งข้อมูล M221 ไว้ในเบราว์เซอร์
-  const key = id === 'delay' ? 'juyiy_delay2' : 'juyiy_' + id;    // delay เปลี่ยนค่าเริ่มต้นใหม่ (40 -> 25) จึงใช้ที่เก็บใหม่
+  const key = id === 'delay' ? 'juyiy_delay3' : 'juyiy_' + id;    // delay เปลี่ยนค่าเริ่มต้นใหม่ (40 -> 25 -> 10) จึงใช้ที่เก็บใหม่
   const saved = store.get(key);
   if (saved !== '') { $(id).value = saved; if ($(id).value !== saved && $(id).tagName === 'SELECT') $(id).selectedIndex = 0; }
   $(id).addEventListener('change', () => { store.set(key, $(id).value); if (id === 'contentW') refresh(); });
@@ -624,9 +624,9 @@ $('qrFile').onchange = async e => {
     qrNote(); refresh();
   } catch (err) { $('qrNote').textContent = 'ไม่สำเร็จ: ' + err.message; }
 };
-$('qrOn').checked = store.get('juyiy_qron') !== '0';
+$('qrOn').checked = store.get('juyiy_qron2') === '1';   // ค่าเริ่มต้น: ปิด (ไม่พิมพ์ QR ท้ายใบเสร็จ)
 $('qrReset').onclick = () => { qrBase = QR_DEFAULT; store.set('juyiy_qrbase', ''); $('qrFile').value = ''; qrNote(); refresh(); };
-$('qrOn').addEventListener('input', () => { store.set('juyiy_qron', $('qrOn').checked ? '1' : '0'); refresh(); });
+$('qrOn').addEventListener('input', () => { store.set('juyiy_qron2', $('qrOn').checked ? '1' : '0'); refresh(); });
 qrNote();
 
 // ---------- เครื่องปริ้น ----------
@@ -677,7 +677,7 @@ async function m221Print(img) {
   if (feed) parts.push(new Uint8Array([0x1b, 0x64, feed]));
   const all = new Uint8Array(parts.reduce((s, p) => s + p.length, 0));
   let o = 0; parts.forEach(p => { all.set(p, o); o += p.length; });
-  const size = Number($('chunk').value) || 180, dl = Math.max(0, Number($('delay').value)); if (!Number.isFinite(dl)) dl = 25;
+  const size = Number($('chunk').value) || 180, dl = Math.max(0, Number($('delay').value)); if (!Number.isFinite(dl)) dl = 10;
   const done = new Promise(r => { m221.waiter = r; });
   // คุมจังหวะส่ง: ส่งได้ค้างสูงสุด WIN ก้อนที่เครื่องยังไม่ตอบรับ + หน่วงขั้นต่ำระหว่างก้อน กันบัฟเฟอร์เครื่องล้นแล้วข้อมูลหล่น
   const WIN = 4; let sent = 0, acks = 0; m221.stalls = 0;
@@ -752,7 +752,7 @@ $('btnPrint').onclick = async () => {
 $('btnPrintQr').onclick = async () => {
   if (busy) return;
   const d = receiptData();
-  if (!d.qr) return status(d.paid ? 'ออเดอร์นี้ติ๊กว่าโอนแล้ว จึงไม่มี QR' : d.total <= 0 ? 'ยังไม่มีสินค้า ยอดรวม 0 บาท จึงไม่มี QR' : 'ยังไม่ได้เปิด QR (ติ๊กเปิด QR ในการ์ด QR ก่อน)');
+  if (!d.qr) return status(d.paid ? 'ออเดอร์นี้ติ๊กว่าโอนแล้ว จึงไม่มี QR' : d.total <= 0 ? 'ยังไม่มีสินค้า ยอดรวม 0 บาท จึงไม่มี QR' : 'ยังไม่มี QR ร้านในระบบ (เลือกรูป QR ในการ์ด QR ก่อน)');
   busy = true; $('btnPrint').disabled = true; $('btnPrintQr').disabled = true;
   try {
     await logoReady;
