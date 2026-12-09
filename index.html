@@ -28,8 +28,10 @@ pre{background:#fff;padding:8px;white-space:pre-wrap;font-size:12px;min-height:2
 <select id="align"><option value="1" selected>กึ่งกลาง</option><option value="0">ชิดซ้าย</option><option value="2">ชิดขวา</option></select></label>
 <label>วิธีเขียน
 <select id="wtype"><option value="auto">ไม่รอตอบ (เร็ว)</option><option value="resp">รอตอบทุกก้อน (ช้ากว่า)</option></select></label>
-<label>ความกว้างภาพ (dots)
-<select id="w"><option value="456" selected>456 (57 mm เต็ม)</option><option value="432">432 (54 mm เผื่อขอบ)</option><option value="416">416 (52 mm)</option><option value="400">400 (50 mm)</option><option value="384">384 (48 mm)</option><option value="576">576 (80 mm)</option></select></label>
+<label>วิธีส่งบรรทัด
+<select id="full"><option value="1" selected>เต็มบรรทัด 576 วาดเนื้อหาชิดซ้าย (แนะนำ)</option><option value="0">ส่งเท่าความกว้างเนื้อหา (แบบเดิม)</option></select></label>
+<label>ความกว้างเนื้อหา (dots)
+<select id="w"><option value="456">456 (57 mm เต็ม)</option><option value="448" selected>448 (56 mm)</option><option value="440">440 (55 mm)</option><option value="432">432 (54 mm เผื่อขอบ)</option><option value="416">416 (52 mm)</option><option value="400">400 (50 mm)</option><option value="384">384 (48 mm)</option><option value="576">576 (80 mm)</option></select></label>
 
 <button id="bText" disabled>2) พิมพ์ข้อความทดสอบ</button>
 <button id="bImg" disabled>3) พิมพ์ภาพทดสอบ</button>
@@ -110,10 +112,10 @@ $('bFeed').onclick=()=>run(async()=>{
 });
 
 $('bImg').onclick=()=>run(async()=>{
-  const W=parseInt($('w').value),H=310;
-  const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const W=parseInt($('w').value),H=310,LW=($('full').value==='1')?576:W;
+  const cv=document.createElement('canvas');cv.width=LW;cv.height=H;
   const g=cv.getContext('2d');
-  g.fillStyle='#fff';g.fillRect(0,0,W,H);
+  g.fillStyle='#fff';g.fillRect(0,0,LW,H);
   g.fillStyle='#000';
   g.lineWidth=4;g.strokeRect(2,2,W-4,H-4);
   g.font='bold 40px sans-serif';g.fillText('Juyiy test '+W+'px',20,60);
@@ -127,10 +129,10 @@ $('bImg').onclick=()=>run(async()=>{
     g.fillRect(Math.min(x,W-2),245,2,long?30:16);
     if(long)g.fillText(String(mm),Math.min(Math.max(x-6,0),W-30),296);
   }
-  const id=g.getImageData(0,0,W,H).data;
-  const bpr=Math.ceil(W/8);
+  const id=g.getImageData(0,0,LW,H).data;
+  const bpr=Math.ceil(LW/8);
   const body=new Uint8Array(bpr*H);
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  for(let y=0;y<H;y++)for(let x=0;x<LW;x++){
     const i=(y*W+x)*4;
     const lum=0.299*id[i]+0.587*id[i+1]+0.114*id[i+2];
     if(lum<128)body[y*bpr+(x>>3)]|=0x80>>(x&7);
@@ -138,7 +140,7 @@ $('bImg').onclick=()=>run(async()=>{
   const raster=[0x1d,0x76,0x30,0x00,bpr&255,bpr>>8,H&255,H>>8,...body];
   const all=new Uint8Array(wrap(raster));
   const ms=await send(all);
-  log('ส่งภาพ ['+$('mode').value+' / ก้อน '+$('chunk').value+' / หน่วง '+$('delay').value+'] '+all.length+' bytes ใช้เวลาส่ง '+ms+' ms');
+  log('ส่งภาพ ['+$('mode').value+' / ก้อน '+$('chunk').value+' / หน่วง '+$('delay').value+' / บรรทัด '+LW+'] '+all.length+' bytes ใช้เวลาส่ง '+ms+' ms');
 });
 </script>
 </body>
