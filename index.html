@@ -79,7 +79,7 @@
     <label>ขนาดก้อนข้อมูล (bytes)</label>
     <select id="chunk"><option>20</option><option>100</option><option selected>180</option><option>240</option></select>
     <label>หน่วงระหว่างก้อน (ms)</label>
-    <select id="delay"><option>5</option><option selected>10</option><option>20</option><option>40</option></select>
+    <select id="delay"><option>5</option><option>10</option><option>20</option><option selected>40</option></select>
     <label>แบ่งส่งภาพทุกกี่แถว (0 = ส่งทีเดียว; ถ้าใบยาวแล้วภาพเละให้ลอง 300)</label>
     <input id="splitRows" type="number" min="0" step="50" value="0">
     <label>เลื่อนกระดาษท้ายใบ (บรรทัด)</label>
@@ -511,6 +511,11 @@ $('btnAddItem').onclick = () => { cur.items.push({ pid: '', qty: 1 }); markDirty
 $('paper').value = store.get('juyiy_paper') || '57';
 if (!$('paper').value) $('paper').value = '57';
 $('ptype').value = store.get('juyiy_ptype') || 'm221';
+['chunk', 'delay', 'splitRows', 'feedLines'].forEach(id => {     // จำค่าตั้งส่งข้อมูล M221 ไว้ในเบราว์เซอร์
+  const saved = store.get('juyiy_' + id);
+  if (saved !== '') { $(id).value = saved; if ($(id).value !== saved && $(id).tagName === 'SELECT') $(id).selectedIndex = 0; }
+  $(id).addEventListener('change', () => store.set('juyiy_' + id, $(id).value));
+});
 $('ptype').onchange = () => { store.set('juyiy_ptype', $('ptype').value); $('btnPrint').disabled = true; $('btnDisc').disabled = true; refresh(); status('เปลี่ยนรุ่นเครื่องปริ้นแล้ว ให้กดเชื่อมต่อใหม่'); };
 $('paper').onchange = () => { store.set('juyiy_paper', $('paper').value); refresh(); };
 $('intensity').oninput = e => { $('iv').textContent = e.target.value; };
@@ -600,7 +605,7 @@ catch (e) { status('โหลดไลบรารีเครื่องปร
 
 // ---------- เครื่อง Phomemo M221 (บลูทูธ BLE: service ff00, เขียนที่ ff02) ----------
 const THRESH = 150;                                  // ค่าตัดขาว/ดำ (สูงขึ้น = ดำหนาขึ้น)
-let m221 = { dev: null, ch: null, waiter: null };
+let m221 = { dev: null, ch: null, waiter: null, onAck: null, ackWake: null };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function connectM221() {
   const dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: [0xff00] });
@@ -612,13 +617,14 @@ async function connectM221() {
     n.addEventListener('characteristicvaluechanged', e => {
       const v = e.target.value;                      // เครื่องส่ง 1a 0f .. มาเมื่อพิมพ์เสร็จ (สังเกตจากการทดสอบ ยังไม่ยืนยัน)
       if (v.byteLength >= 2 && v.getUint8(0) === 0x1a && v.getUint8(1) === 0x0f && m221.waiter) { m221.waiter(); m221.waiter = null; }
+      if (v.byteLength >= 2 && v.getUint8(0) === 0x01 && v.getUint8(1) === 0x01 && m221.onAck) m221.onAck();   // เครื่องตอบรับข้อมูลทีละก้อน
     });
     await n.startNotifications();
   } catch (e) {}
   dev.addEventListener('gattserverdisconnected', () => {
     m221.ch = null; $('btnPrint').disabled = true; $('btnDisc').disabled = true; status('เครื่องปริ้นหลุดการเชื่อมต่อ ต้องเชื่อมต่อใหม่');
   });
-  m221 = { dev, ch, waiter: null };
+  m221 = { dev, ch, waiter: null, onAck: null, ackWake: null };
 }
 async function m221Print(img) {
   const ch = m221.ch; if (!ch) throw new Error('ยังไม่ได้เชื่อมต่อเครื่อง M221');
@@ -640,11 +646,19 @@ async function m221Print(img) {
   let o = 0; parts.forEach(p => { all.set(p, o); o += p.length; });
   const size = Number($('chunk').value) || 180, dl = Number($('delay').value) || 10;
   const done = new Promise(r => { m221.waiter = r; });
+  // คุมจังหวะส่ง: ส่งได้ค้างสูงสุด WIN ก้อนที่เครื่องยังไม่ตอบรับ + หน่วงขั้นต่ำระหว่างก้อน กันบัฟเฟอร์เครื่องล้นแล้วข้อมูลหล่น
+  const WIN = 4; let sent = 0, acks = 0;
+  m221.onAck = () => { if (acks < sent) acks++; if (m221.ackWake) { m221.ackWake(); m221.ackWake = null; } };
   for (let i = 0; i < all.length; i += size) {
+    while (sent - acks >= WIN) {
+      await Promise.race([new Promise(r => { m221.ackWake = r; }), sleep(250)]);
+      if (sent - acks >= WIN) acks = sent - WIN + 1;     // ไม่มีสัญญาณตอบ -> ถือว่าไปต่อได้ (กันค้าง)
+    }
     const part = all.slice(i, i + size);
-    if (ch.properties.writeWithoutResponse) { await ch.writeValueWithoutResponse(part); await sleep(dl); }
-    else await ch.writeValue(part);
+    if (ch.properties.writeWithoutResponse) { await ch.writeValueWithoutResponse(part); sent++; await sleep(dl); }
+    else { await ch.writeValue(part); sent++; acks = sent; }
   }
+  m221.onAck = null;
   await Promise.race([done, sleep(H * 6 + 4000)]);   // รอเครื่องบอกพิมพ์เสร็จ (สำรอง: ตามความยาวใบ)
   m221.waiter = null;
 }
