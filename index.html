@@ -12,7 +12,7 @@ pre{background:#fff;padding:8px;white-space:pre-wrap;font-size:12px;min-height:2
 </style>
 </head>
 <body>
-<h3>ทดสอบ M221 (v4)</h3>
+<h3>ทดสอบ M221 (v3)</h3>
 <button id="bConn">1) เชื่อมต่อ</button>
 
 <label>ขนาดก้อนข้อมูล (bytes)
@@ -29,9 +29,9 @@ pre{background:#fff;padding:8px;white-space:pre-wrap;font-size:12px;min-height:2
 <label>วิธีเขียน
 <select id="wtype"><option value="auto">ไม่รอตอบ (เร็ว)</option><option value="resp">รอตอบทุกก้อน (ช้ากว่า)</option></select></label>
 <label>วิธีส่งบรรทัด
-<select id="full"><option value="1" selected>เต็มบรรทัด 576 วาดเนื้อหาชิดซ้าย (แนะนำ)</option><option value="0">ส่งเท่าความกว้างเนื้อหา (แบบเดิม)</option></select></label>
+<select id="full"><option value="0" selected>ส่งเท่าความกว้างที่เลือก (กรอบเต็มบรรทัด)</option><option value="1">บรรทัดเต็ม 576 วาดเนื้อหาชิดซ้าย (ทำให้ภาพเพี้ยนในรอบก่อน)</option></select></label>
 <label>ความกว้างเนื้อหา (dots)
-<select id="w"><option value="456">456 (57 mm เต็ม)</option><option value="448" selected>448 (56 mm)</option><option value="440">440 (55 mm)</option><option value="432">432 (54 mm เผื่อขอบ)</option><option value="416">416 (52 mm)</option><option value="400">400 (50 mm)</option><option value="384">384 (48 mm)</option><option value="576">576 (80 mm)</option></select></label>
+<select id="w"><option value="512">512 (64 mm)</option><option value="528">528</option><option value="544">544</option><option value="560" selected>560 (70 mm)</option><option value="456">456 (57 mm เต็ม)</option><option value="448">448 (56 mm)</option><option value="440">440 (55 mm)</option><option value="432">432 (54 mm เผื่อขอบ)</option><option value="416">416 (52 mm)</option><option value="400">400 (50 mm)</option><option value="384">384 (48 mm)</option><option value="576">576 (80 mm)</option></select></label>
 
 <button id="bText" disabled>2) พิมพ์ข้อความทดสอบ</button>
 <button id="bImg" disabled>3) พิมพ์ภาพทดสอบ</button>
