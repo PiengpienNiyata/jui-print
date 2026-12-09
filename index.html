@@ -108,7 +108,7 @@ $('bFeed').onclick=()=>run(async()=>{
 });
 
 $('bImg').onclick=()=>run(async()=>{
-  const W=parseInt($('w').value),H=240;
+  const W=parseInt($('w').value),H=310;
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;
   const g=cv.getContext('2d');
   g.fillStyle='#fff';g.fillRect(0,0,W,H);
@@ -118,6 +118,13 @@ $('bImg').onclick=()=>run(async()=>{
   g.font='28px sans-serif';g.fillText('ทดสอบภาษาไทย 1234567890',20,110);
   g.fillText('ซ้ายสุด <-- กว้าง '+W+' --> ขวาสุด',20,160);
   for(let x=0;x<W;x+=48)g.fillRect(x,190,24,30);
+  // ไม้บรรทัด: ขีดทุก 5 mm (40 dots), ตัวเลขทุก 10 mm
+  g.font='16px sans-serif';
+  for(let x=0,mm=0;x<=W;x+=40,mm+=5){
+    const long=(mm%10===0);
+    g.fillRect(Math.min(x,W-2),245,2,long?30:16);
+    if(long)g.fillText(String(mm),Math.min(Math.max(x-6,0),W-30),296);
+  }
   const id=g.getImageData(0,0,W,H).data;
   const bpr=Math.ceil(W/8);
   const body=new Uint8Array(bpr*H);
