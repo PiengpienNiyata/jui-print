@@ -79,7 +79,8 @@
     <label>ขนาดก้อนข้อมูล (bytes)</label>
     <select id="chunk"><option>20</option><option>100</option><option selected>180</option><option>240</option></select>
     <label>หน่วงระหว่างก้อน (ms)</label>
-    <select id="delay"><option>5</option><option>10</option><option>20</option><option selected>40</option></select>
+    <select id="delay"><option>0</option><option>5</option><option>10</option><option>15</option><option>20</option><option selected>25</option><option>30</option><option>40</option></select>
+    <p style="font-size:13px;color:#666;margin:4px 0">ยิ่งน้อยยิ่งเร็ว ถ้าภาพเริ่มเลื่อน/เละให้เพิ่มทีละขั้น ดูบรรทัด "เครื่องให้รอ" ในสถานะหลังปริ้น: ถ้าขึ้นเลขเยอะ แปลว่าเครื่องพิมพ์ช้ากว่าการส่งอยู่แล้ว การลดค่านี้อีกไม่ช่วย</p>
     <label>แบ่งส่งภาพทุกกี่แถว (0 = ส่งทีเดียว; ถ้าใบยาวแล้วภาพเละให้ลอง 300)</label>
     <input id="splitRows" type="number" min="0" step="50" value="0">
     <label>ความกว้างเนื้อหา (จุด) — ถ้าขอบขวายังโดนตัดให้ลดค่านี้ (ค่าเริ่มต้น 440, สูงสุด 512)</label>
@@ -146,6 +147,7 @@
       <button id="btnSave" class="ok" style="flex:1;margin:0">บันทึกลงชีต</button>
       <button id="btnPrint" disabled style="flex:1;margin:0">ปริ้น</button>
     </div>
+    <button id="btnPrintQr" disabled style="width:100%;margin:8px 0 0">พิมพ์แค่คิวอาโค้ด (ล็อกยอดรวมปัจจุบัน)</button>
   </div>
 </details>
 
@@ -383,19 +385,38 @@ function render(canvas, d) {
   FOOT.forEach(s => { g.fillText(s, W / 2, y); y += Math.round(fpx * (C ? 1.25 : 1.5)); });
   y += Gp(20);
 
-  if (d.qr) {                                      // QR สแกนจ่าย ล็อกยอด ขยายเต็มความกว้างบรรทัด
-    g.textAlign = 'center'; g.font = F(700, 26);
-    g.fillText('สแกนจ่าย ' + d.total.toLocaleString() + ' บาท', W / 2, y);
-    y += 12;
-    const QZ = 2, n = d.qr.n, sc = Math.max(3, Math.floor((W - 4) / (n + 2 * QZ)));
-    const size = (n + 2 * QZ) * sc, x0 = Math.round((W - size) / 2);
-    g.fillStyle = '#fff'; g.fillRect(x0, y, size, size); g.fillStyle = '#000';
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (d.qr.isDark(r, c)) g.fillRect(x0 + (c + QZ) * sc, y + (r + QZ) * sc, sc, sc);
-    y += size + 10;
-    g.font = F(500, 18); g.fillText('QR นี้ล็อกยอดแล้ว สแกนด้วยแอปธนาคาร', W / 2, y);
-    y += Gp(30);
-  }
+  if (d.qr) y = drawQrBlock(g, W, d, y, Gp);
 
+  const out = g.getImageData(0, 0, W, y);
+  canvas.height = y;
+  g.putImageData(out, 0, 0);
+}
+
+// วาดบล็อก QR สแกนจ่าย (ใช้ทั้งท้ายใบเสร็จและใบ QR อย่างเดียว) คืนค่า y ใหม่
+function drawQrBlock(g, W, d, y, Gp) {
+  g.textAlign = 'center'; g.fillStyle = '#000'; g.font = F(700, 26);
+  g.fillText('สแกนจ่าย ' + d.total.toLocaleString() + ' บาท', W / 2, y);
+  y += 12;
+  const QZ = 2, n = d.qr.n, sc = Math.max(3, Math.floor((W - 4) / (n + 2 * QZ)));
+  const size = (n + 2 * QZ) * sc, x0 = Math.round((W - size) / 2);
+  g.fillStyle = '#fff'; g.fillRect(x0, y, size, size); g.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (d.qr.isDark(r, c)) g.fillRect(x0 + (c + QZ) * sc, y + (r + QZ) * sc, sc, sc);
+  y += size + 10;
+  g.font = F(500, 18); g.fillText('QR นี้ล็อกยอดแล้ว สแกนด้วยแอปธนาคาร', W / 2, y);
+  return y + Gp(30);
+}
+// ใบ QR อย่างเดียว: หมายเลขคิว + (ชื่อ) + QR ล็อกยอด
+function renderQrOnly(canvas, d) {
+  const W = paperW();
+  canvas.width = W; canvas.height = 900;
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, 900); g.fillStyle = '#000';
+  let y = 40;
+  g.textAlign = 'center'; g.font = F(700, 30);
+  g.fillText('คิวหมายเลข ' + d.queue + (d.name ? ' · ' + d.name : ''), W / 2, y);
+  y += 44;
+  y = drawQrBlock(g, W, d, y, n => n);
+  y += 6;
   const out = g.getImageData(0, 0, W, y);
   canvas.height = y;
   g.putImageData(out, 0, 0);
@@ -519,11 +540,12 @@ $('paper').value = store.get('juyiy_paper') || '57';
 if (!$('paper').value) $('paper').value = '57';
 $('ptype').value = store.get('juyiy_ptype') || 'm221';
 ['chunk', 'delay', 'splitRows', 'feedLines', 'contentW', 'padLeft'].forEach(id => {     // จำค่าตั้งส่งข้อมูล M221 ไว้ในเบราว์เซอร์
-  const saved = store.get('juyiy_' + id);
+  const key = id === 'delay' ? 'juyiy_delay2' : 'juyiy_' + id;    // delay เปลี่ยนค่าเริ่มต้นใหม่ (40 -> 25) จึงใช้ที่เก็บใหม่
+  const saved = store.get(key);
   if (saved !== '') { $(id).value = saved; if ($(id).value !== saved && $(id).tagName === 'SELECT') $(id).selectedIndex = 0; }
-  $(id).addEventListener('change', () => { store.set('juyiy_' + id, $(id).value); if (id === 'contentW') refresh(); });
+  $(id).addEventListener('change', () => { store.set(key, $(id).value); if (id === 'contentW') refresh(); });
 });
-$('ptype').onchange = () => { store.set('juyiy_ptype', $('ptype').value); $('btnPrint').disabled = true; $('btnDisc').disabled = true; refresh(); status('เปลี่ยนรุ่นเครื่องปริ้นแล้ว ให้กดเชื่อมต่อใหม่'); };
+$('ptype').onchange = () => { store.set('juyiy_ptype', $('ptype').value); $('btnPrint').disabled = true; $('btnPrintQr').disabled = true; $('btnDisc').disabled = true; refresh(); status('เปลี่ยนรุ่นเครื่องปริ้นแล้ว ให้กดเชื่อมต่อใหม่'); };
 $('paper').onchange = () => { store.set('juyiy_paper', $('paper').value); refresh(); };
 $('intensity').oninput = e => { $('iv').textContent = e.target.value; };
 
@@ -631,7 +653,7 @@ async function connectM221() {
     await n.startNotifications();
   } catch (e) {}
   dev.addEventListener('gattserverdisconnected', () => {
-    m221.ch = null; $('btnPrint').disabled = true; $('btnDisc').disabled = true; status('เครื่องปริ้นหลุดการเชื่อมต่อ ต้องเชื่อมต่อใหม่');
+    m221.ch = null; $('btnPrint').disabled = true; $('btnPrintQr').disabled = true; $('btnDisc').disabled = true; status('เครื่องปริ้นหลุดการเชื่อมต่อ ต้องเชื่อมต่อใหม่');
   });
   m221 = { dev, ch, waiter: null, onAck: null, ackWake: null };
 }
@@ -655,18 +677,19 @@ async function m221Print(img) {
   if (feed) parts.push(new Uint8Array([0x1b, 0x64, feed]));
   const all = new Uint8Array(parts.reduce((s, p) => s + p.length, 0));
   let o = 0; parts.forEach(p => { all.set(p, o); o += p.length; });
-  const size = Number($('chunk').value) || 180, dl = Number($('delay').value) || 10;
+  const size = Number($('chunk').value) || 180, dl = Math.max(0, Number($('delay').value)); if (!Number.isFinite(dl)) dl = 25;
   const done = new Promise(r => { m221.waiter = r; });
   // คุมจังหวะส่ง: ส่งได้ค้างสูงสุด WIN ก้อนที่เครื่องยังไม่ตอบรับ + หน่วงขั้นต่ำระหว่างก้อน กันบัฟเฟอร์เครื่องล้นแล้วข้อมูลหล่น
-  const WIN = 4; let sent = 0, acks = 0;
+  const WIN = 4; let sent = 0, acks = 0; m221.stalls = 0;
   m221.onAck = () => { if (acks < sent) acks++; if (m221.ackWake) { m221.ackWake(); m221.ackWake = null; } };
   for (let i = 0; i < all.length; i += size) {
     while (sent - acks >= WIN) {
+      m221.stalls++;
       await Promise.race([new Promise(r => { m221.ackWake = r; }), sleep(250)]);
       if (sent - acks >= WIN) acks = sent - WIN + 1;     // ไม่มีสัญญาณตอบ -> ถือว่าไปต่อได้ (กันค้าง)
     }
     const part = all.slice(i, i + size);
-    if (ch.properties.writeWithoutResponse) { await ch.writeValueWithoutResponse(part); sent++; await sleep(dl); }
+    if (ch.properties.writeWithoutResponse) { await ch.writeValueWithoutResponse(part); sent++; if (dl > 0) await sleep(dl); }
     else { await ch.writeValue(part); sent++; acks = sent; }
   }
   m221.onAck = null;
@@ -686,18 +709,18 @@ $('btnConnect').onclick = async () => {
     if (isM) await connectM221();
     else { printer = new lib.ThermalPrinterClient(new lib.WebBluetoothAdapter()); await printer.connect(); }
     status('เชื่อมต่อเครื่องปริ้นแล้ว');
-    $('btnPrint').disabled = false; $('btnDisc').disabled = false;
+    $('btnPrint').disabled = false; $('btnPrintQr').disabled = false; $('btnDisc').disabled = false;
   } catch (e) { status('เชื่อมต่อไม่สำเร็จ: ' + e.name + ' - ' + e.message); }
 };
 $('btnDisc').onclick = async () => {
   try { if ($('ptype').value === 'm221') m221.dev.gatt.disconnect(); else await printer.disconnect(); } catch (e) {}
   status('ตัดการเชื่อมต่อแล้ว');
-  $('btnPrint').disabled = true; $('btnDisc').disabled = true;
+  $('btnPrint').disabled = true; $('btnPrintQr').disabled = true; $('btnDisc').disabled = true;
 };
 
 $('btnPrint').onclick = async () => {
   const n = Number($('copies').value) || 1;
-  busy = true; $('btnPrint').disabled = true;
+  busy = true; $('btnPrint').disabled = true; $('btnPrintQr').disabled = true;
   try {
     status('กำลังบันทึกลงชีต...'); await save();   // กดปริ้น = บันทึกลงชีตทุกครั้ง   // หมายเลขใหม่/ที่แก้ไข บันทึกลงชีตก่อน
     await refresh();
@@ -720,10 +743,28 @@ $('btnPrint').onclick = async () => {
       if (i < n) await new Promise(r => setTimeout(r, 400));
     }
     try { await api({ action: 'mark', field: 'printed', value: '1', row: String(cur.row) }); } catch (e) {}
-    status(`ปริ้นหมายเลข ${cur.queue} แล้ว${$('doPack').checked ? ' ใบจัดของ 1 ใบ +' : ''} ใบเสร็จ ${n} ใบ\nเวลาที่ใช้: ${times.join(' / ')}`);
+    status(`ปริ้นหมายเลข ${cur.queue} แล้ว${$('doPack').checked ? ' ใบจัดของ 1 ใบ +' : ''} ใบเสร็จ ${n} ใบ\nเวลาที่ใช้: ${times.join(' / ')}\nเครื่องให้รอ ${m221.stalls || 0} ครั้ง (หน่วง ${$('delay').value} ms)`);
   } catch (e) { status('ปริ้นไม่สำเร็จ: ' + e.name + ' - ' + e.message); }
-  busy = false; $('btnPrint').disabled = false;
+  busy = false; $('btnPrint').disabled = false; $('btnPrintQr').disabled = false;
   loadAll(true);
+};
+
+$('btnPrintQr').onclick = async () => {
+  if (busy) return;
+  const d = receiptData();
+  if (!d.qr) return status(d.paid ? 'ออเดอร์นี้ติ๊กว่าโอนแล้ว จึงไม่มี QR' : d.total <= 0 ? 'ยังไม่มีสินค้า ยอดรวม 0 บาท จึงไม่มี QR' : 'ยังไม่ได้เปิด QR (ติ๊กเปิด QR ในการ์ด QR ก่อน)');
+  busy = true; $('btnPrint').disabled = true; $('btnPrintQr').disabled = true;
+  try {
+    await logoReady;
+    try { await document.fonts.load("20px 'Kanit'"); await document.fonts.load("500 20px 'Kanit'"); await document.fonts.load("700 20px 'Kanit'"); } catch (e) {}
+    const cq = document.createElement('canvas');
+    renderQrOnly(cq, d);
+    status(`กำลังปริ้น QR ยอด ${d.total.toLocaleString()} บาท...`);
+    const t0 = performance.now();
+    await printJob(cq.getContext('2d').getImageData(0, 0, cq.width, cq.height));
+    status(`ปริ้น QR ยอด ${d.total.toLocaleString()} บาทแล้ว (${((performance.now() - t0) / 1000).toFixed(1)} วิ, เครื่องให้รอ ${m221.stalls || 0} ครั้ง) ไม่ได้บันทึกลงชีต`);
+  } catch (e) { status('ปริ้น QR ไม่สำเร็จ: ' + e.name + ' - ' + e.message); }
+  busy = false; $('btnPrint').disabled = false; $('btnPrintQr').disabled = false;
 };
 
 // ---------- เริ่มต้น + ดึงหมายเลขจากชีตอัตโนมัติ ----------
