@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BLE printer test v2</title>
+<title>BLE printer test v3</title>
 <style>
 body{font-family:sans-serif;background:#fecc91;padding:12px;max-width:560px;margin:auto}
 button,select{font-size:16px;padding:10px;margin:3px 0;width:100%;border-radius:8px;border:1px solid #888}
@@ -12,7 +12,7 @@ pre{background:#fff;padding:8px;white-space:pre-wrap;font-size:12px;min-height:2
 </style>
 </head>
 <body>
-<h3>ทดสอบ M221 (v2)</h3>
+<h3>ทดสอบ M221 (v3)</h3>
 <button id="bConn">1) เชื่อมต่อ</button>
 
 <label>ขนาดก้อนข้อมูล (bytes)
@@ -24,10 +24,12 @@ pre{background:#fff;padding:8px;white-space:pre-wrap;font-size:12px;min-height:2
 <option value="A">A: ESC/POS ล้วน (GS v 0)</option>
 <option value="B">B: ESC/POS + หัว/ท้ายแบบ Phomemo (เดา)</option>
 </select></label>
+<label>การจัดตำแหน่ง (ใช้กับรูปแบบ B)
+<select id="align"><option value="1" selected>กึ่งกลาง</option><option value="0">ชิดซ้าย</option><option value="2">ชิดขวา</option></select></label>
 <label>วิธีเขียน
 <select id="wtype"><option value="auto">ไม่รอตอบ (เร็ว)</option><option value="resp">รอตอบทุกก้อน (ช้ากว่า)</option></select></label>
 <label>ความกว้างภาพ (dots)
-<select id="w"><option value="456" selected>456 (57 mm เต็ม)</option><option value="432">432 (54 mm เผื่อขอบ)</option><option value="384">384 (48 mm)</option><option value="576">576 (80 mm)</option></select></label>
+<select id="w"><option value="456" selected>456 (57 mm เต็ม)</option><option value="432">432 (54 mm เผื่อขอบ)</option><option value="416">416 (52 mm)</option><option value="400">400 (50 mm)</option><option value="384">384 (48 mm)</option><option value="576">576 (80 mm)</option></select></label>
 
 <button id="bText" disabled>2) พิมพ์ข้อความทดสอบ</button>
 <button id="bImg" disabled>3) พิมพ์ภาพทดสอบ</button>
@@ -87,11 +89,11 @@ async function run(fn){
   busy=false;if(dev&&dev.gatt.connected)setBtns(true);
 }
 
-const PH_HEAD=[0x1b,0x40,0x1b,0x61,0x01,0x1f,0x11,0x02,0x04];
+const phHead=()=>[0x1b,0x40,0x1b,0x61,parseInt($('align').value),0x1f,0x11,0x02,0x04];
 const PH_TAIL=[0x1b,0x64,0x02,0x1b,0x64,0x02,0x1f,0x11,0x08,0x1f,0x11,0x0e,0x1f,0x11,0x07,0x1f,0x11,0x09];
 
 function wrap(raster){
-  if($('mode').value==='B')return [...PH_HEAD,...raster,...PH_TAIL];
+  if($('mode').value==='B')return [...phHead(),...raster,...PH_TAIL];
   return [0x1b,0x40,...raster,0x0a,0x0a,0x0a,0x0a];
 }
 
