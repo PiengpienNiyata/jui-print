@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Juyiy ปริ้นใบเสร็จ 1</title>
+<title>Juyiy ปริ้นใบเสร็จ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;700&display=swap" rel="stylesheet">
@@ -35,7 +35,7 @@
 </style>
 </head>
 <body>
-<h1>Juyiy ปริ้นใบเสร็จ 1</h1>
+<h1>Juyiy ปริ้นใบเสร็จ</h1>
 <div id="status">สถานะ: ยังไม่เชื่อมต่อ</div>
 
 <details class="card" open>
@@ -62,8 +62,8 @@
     <button id="btnDisc" class="sec" disabled>ตัดการเชื่อมต่อ</button>
     <label>ขนาดกระดาษ</label>
     <select id="paper">
-      <option value="57">57 มม. (M221 = 512 จุด)</option>
-      <option value="58">58 มม. (M221 = 512 จุด)</option>
+      <option value="57">57 มม.</option>
+      <option value="58">58 มม.</option>
     </select>
     <label class="chk"><input id="compact" type="checkbox" checked> ใบเสร็จแบบสั้น (โลโก้เล็ก ระยะห่างแคบ ปริ้นเร็วขึ้น)</label>
     <div id="paperNote" style="font-size:13px;color:#666;margin-top:4px"></div>
@@ -82,6 +82,10 @@
     <select id="delay"><option>5</option><option>10</option><option>20</option><option selected>40</option></select>
     <label>แบ่งส่งภาพทุกกี่แถว (0 = ส่งทีเดียว; ถ้าใบยาวแล้วภาพเละให้ลอง 300)</label>
     <input id="splitRows" type="number" min="0" step="50" value="0">
+    <label>ความกว้างเนื้อหา (จุด) — ถ้าขอบขวายังโดนตัดให้ลดค่านี้ (ค่าเริ่มต้น 440, สูงสุด 512)</label>
+    <input id="contentW" type="number" min="256" max="512" step="8" value="440">
+    <label>เว้นซ้าย (จุด) — ถ้าขอบซ้ายโดนตัดให้เพิ่ม (ค่าเริ่มต้น 0)</label>
+    <input id="padLeft" type="number" min="0" max="64" step="2" value="0">
     <label>เลื่อนกระดาษท้ายใบ (บรรทัด)</label>
     <input id="feedLines" type="number" min="0" max="20" value="4">
   </div>
@@ -91,8 +95,9 @@
   <summary>QR รับเงิน (ล็อกยอด)</summary>
   <div class="body">
     <label class="chk"><input id="qrOn" type="checkbox" checked> พิมพ์ QR ท้ายใบเสร็จ (เมื่อยังไม่ตรวจสลิป)</label>
-    <label>เลือกรูป QR รับเงินของร้าน (อ่านรหัสจากรูปในเครื่อง ไม่ส่งออกไปที่ไหน)</label>
+    <label>QR รับเงินของร้านฝังไว้ในหน้านี้แล้ว (ไม่ต้องตั้งค่า) — ถ้าจะเปลี่ยนไปใช้ QR อื่น เลือกรูปได้ (อ่านรหัสจากรูปในเครื่อง ไม่ส่งออกไปที่ไหน)</label>
     <input id="qrFile" type="file" accept="image/*">
+    <button id="qrReset" class="sec" type="button">กลับไปใช้ QR ที่ฝังไว้</button>
     <div id="qrNote" style="font-size:14px;color:#555;margin-top:6px"></div>
   </div>
 </details>
@@ -156,8 +161,10 @@ const MAX_QTY = 3;                 // จำนวนต่อรายการ
 const CHECKERS = ['แพง', 'จุย', 'สลิล', 'เร', 'วิเวียน', 'แพท'];   // รายชื่อคนตรวจสลิป (ตัวแรก = ค่าตั้งต้น)
 $('slipBy').innerHTML = CHECKERS.map(n => `<option>${n}</option>`).join('');
 // ความกว้างใบ (จุด/พิกเซล ที่ 203 dpi) ตามขนาดกระดาษ  57/58 มม. พิมพ์ได้ 48 มม. = 384 จุด, 80 มม. พิมพ์ได้ 72 มม. = 576 จุด
-const PAPER = { '57': 512, '58': 512 };                       // M221: บรรทัดกว้าง 512 จุด (ทดสอบแล้วพอดีกระดาษ)
-const paperW = () => ($('ptype').value === 'mxw01' ? 384 : (PAPER[$('paper').value] || 512));
+// M221: บรรทัดของเครื่องกว้าง 512 จุด แต่กระดาษ 57 มม. รับได้ราว 456 จุดจากขอบซ้าย (ทดสอบจากใบจริง: ขวาตก)
+// จึงวาดเนื้อหากว้าง 'ความกว้างเนื้อหา' (ตั้งได้ในหน้า) ชิดซ้าย แล้วเติมขาวให้ครบ 512 ตอนส่ง
+const LINE_DOTS = 512;
+const paperW = () => ($('ptype').value === 'mxw01' ? 384 : Math.min(LINE_DOTS, Math.max(256, Number($('contentW').value) || 440)));
 const POLL_MS = 15000;
 // ===== โปรโมชัน (แก้ตรงนี้) =====
 const XMAS = ['สแตนดี้อะคริลิค (13cm)', 'เซ็ตเข็มกลัด (ต้าเฉิน)', 'เซ็ต Photocard (ได้ครบ3ใบ)']; // คอลคริสมาส: ซื้อครบทั้ง 3 อย่าง อย่างละ N ชิ้น ได้โปสการ์ด N ใบ (นับตามอย่างที่ซื้อน้อยสุด)
@@ -464,7 +471,7 @@ async function refresh() {
   renderPack($('cvPack'), d);
   const pw = paperW();
   $('cv').style.width = pw + 'px'; $('cvPack').style.width = pw + 'px';
-  $('paperNote').textContent = `ใบกว้าง ${pw} จุด` + ($('ptype').value === 'mxw01' ? ' (MXW01 พิมพ์ได้กว้าง 384 จุด)' : '');
+  $('paperNote').textContent = `เนื้อหากว้าง ${pw} จุด` + ($('ptype').value === 'mxw01' ? ' (MXW01 พิมพ์ได้กว้าง 384 จุด)' : ` (ส่งไปเครื่องเป็นบรรทัด ${LINE_DOTS} จุด ชิดซ้าย)`);
 }
 
 // ---------- บันทึกลงชีต ----------
@@ -511,10 +518,10 @@ $('btnAddItem').onclick = () => { cur.items.push({ pid: '', qty: 1 }); markDirty
 $('paper').value = store.get('juyiy_paper') || '57';
 if (!$('paper').value) $('paper').value = '57';
 $('ptype').value = store.get('juyiy_ptype') || 'm221';
-['chunk', 'delay', 'splitRows', 'feedLines'].forEach(id => {     // จำค่าตั้งส่งข้อมูล M221 ไว้ในเบราว์เซอร์
+['chunk', 'delay', 'splitRows', 'feedLines', 'contentW', 'padLeft'].forEach(id => {     // จำค่าตั้งส่งข้อมูล M221 ไว้ในเบราว์เซอร์
   const saved = store.get('juyiy_' + id);
   if (saved !== '') { $(id).value = saved; if ($(id).value !== saved && $(id).tagName === 'SELECT') $(id).selectedIndex = 0; }
-  $(id).addEventListener('change', () => store.set('juyiy_' + id, $(id).value));
+  $(id).addEventListener('change', () => { store.set('juyiy_' + id, $(id).value); if (id === 'contentW') refresh(); });
 });
 $('ptype').onchange = () => { store.set('juyiy_ptype', $('ptype').value); $('btnPrint').disabled = true; $('btnDisc').disabled = true; refresh(); status('เปลี่ยนรุ่นเครื่องปริ้นแล้ว ให้กดเชื่อมต่อใหม่'); };
 $('paper').onchange = () => { store.set('juyiy_paper', $('paper').value); refresh(); };
@@ -564,7 +571,8 @@ function makeDynamicQR(base, amount) {
   return body + crc16(body);
 }
 // ==QR-UTIL-END==
-qrBase = store.get('juyiy_qrbase');
+const QR_DEFAULT = '00020101021130810016A00000067701011201150107536000315010214KB0000023766800320KPS004KB00000237668031690016A00000067701011301030040214KB0000023766800420KPS004KB00000237668053037645802TH6304205A';   // QR รับเงินของร้าน (ฝังไว้ ไม่ต้องเลือกรูปทุกเครื่อง; เลือกรูปใหม่ได้ถ้าจะเปลี่ยน)
+qrBase = store.get('juyiy_qrbase') || QR_DEFAULT;
 const qrCache = {};
 function qrMatrix(payload) {
   if (!qrlib) return null;
@@ -575,8 +583,8 @@ function qrMatrix(payload) {
   return (qrCache[payload] = { n: q.getModuleCount(), isDark: (r, c) => q.isDark(r, c) });
 }
 function qrNote() {
-  $('qrNote').textContent = !qrBase ? 'ยังไม่ได้เลือกรูป QR (เลือกรูป QR รับเงินของร้านก่อน)'
-    : (qrlib ? 'ใช้ QR ของร้านที่บันทึกไว้แล้ว (' + qrBase.length + ' ตัวอักษร) พิมพ์แบบล็อกยอดตามยอดรวมของแต่ละใบ' : 'โหลดไลบรารีสร้าง QR ไม่สำเร็จ');
+  $('qrNote').textContent = !qrBase ? 'ไม่มี QR ตั้งต้น'
+    : (qrlib ? 'พร้อมพิมพ์ QR แบบล็อกยอดตามยอดรวมของแต่ละใบ' + (qrBase === QR_DEFAULT ? ' (ใช้ QR ที่ฝังไว้)' : ' (ใช้ QR จากรูปที่เลือก)') : 'โหลดไลบรารีสร้าง QR ไม่สำเร็จ');
 }
 $('qrFile').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
@@ -595,6 +603,7 @@ $('qrFile').onchange = async e => {
   } catch (err) { $('qrNote').textContent = 'ไม่สำเร็จ: ' + err.message; }
 };
 $('qrOn').checked = store.get('juyiy_qron') !== '0';
+$('qrReset').onclick = () => { qrBase = QR_DEFAULT; store.set('juyiy_qrbase', ''); $('qrFile').value = ''; qrNote(); refresh(); };
 $('qrOn').addEventListener('input', () => { store.set('juyiy_qron', $('qrOn').checked ? '1' : '0'); refresh(); });
 qrNote();
 
@@ -628,7 +637,8 @@ async function connectM221() {
 }
 async function m221Print(img) {
   const ch = m221.ch; if (!ch) throw new Error('ยังไม่ได้เชื่อมต่อเครื่อง M221');
-  const W = img.width, H = img.height, bpr = Math.ceil(W / 8), px = img.data;
+  const W = img.width, H = img.height, bpr = LINE_DOTS / 8, px = img.data;
+  const padL = Math.max(0, Math.min(64, Number($('padLeft').value) || 0));
   const split = Math.max(0, Number($('splitRows').value) || 0), step = split > 0 ? split : H;
   const feed = Math.max(0, Math.min(20, Number($('feedLines').value) || 0));
   const parts = [new Uint8Array([0x1b, 0x40])];
@@ -636,8 +646,9 @@ async function m221Print(img) {
     const h = Math.min(step, H - y0), buf = new Uint8Array(8 + bpr * h);
     buf.set([0x1d, 0x76, 0x30, 0x00, bpr & 255, bpr >> 8, h & 255, h >> 8]);
     for (let y = 0; y < h; y++) for (let x = 0; x < W; x++) {
+      const xx = x + padL; if (xx >= LINE_DOTS) break;
       const i = ((y0 + y) * W + x) * 4;
-      if (0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2] < THRESH) buf[8 + y * bpr + (x >> 3)] |= 0x80 >> (x & 7);
+      if (0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2] < THRESH) buf[8 + y * bpr + (xx >> 3)] |= 0x80 >> (xx & 7);
     }
     parts.push(buf);
   }
