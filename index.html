@@ -33,6 +33,10 @@ pre{background:#fff;padding:8px;white-space:pre-wrap;font-size:12px;min-height:2
 <label>ความกว้างเนื้อหา (dots)
 <select id="w"><option value="512">512 (64 mm)</option><option value="528">528</option><option value="544">544</option><option value="560" selected>560 (70 mm)</option><option value="456">456 (57 mm เต็ม)</option><option value="448">448 (56 mm)</option><option value="440">440 (55 mm)</option><option value="432">432 (54 mm เผื่อขอบ)</option><option value="416">416 (52 mm)</option><option value="400">400 (50 mm)</option><option value="384">384 (48 mm)</option><option value="576">576 (80 mm)</option></select></label>
 
+<label>ความเข้มผ่านคำสั่ง (ทดลอง ถ้าไม่ได้ผลให้ตั้งที่เมนูเครื่อง)
+<select id="dens"><option value="">ไม่ส่ง (ใช้ค่าในเครื่อง)</option><option>8</option><option>10</option><option>12</option><option>15</option></select></label>
+<label>ความเร็วผ่านคำสั่ง (ทดลอง)
+<select id="spd"><option value="">ไม่ส่ง (ใช้ค่าในเครื่อง)</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
 <button id="bText" disabled>2) พิมพ์ข้อความทดสอบ</button>
 <button id="bImg" disabled>3) พิมพ์ภาพทดสอบ</button>
 <button id="bFeed" disabled>4) สั่งเลื่อนกระดาษ (feed)</button>
@@ -95,8 +99,11 @@ const phHead=()=>[0x1b,0x40,0x1b,0x61,parseInt($('align').value),0x1f,0x11,0x02,
 const PH_TAIL=[0x1b,0x64,0x02,0x1b,0x64,0x02,0x1f,0x11,0x08,0x1f,0x11,0x0e,0x1f,0x11,0x07,0x1f,0x11,0x09];
 
 function wrap(raster){
-  if($('mode').value==='B')return [...phHead(),...raster,...PH_TAIL];
-  return [0x1b,0x40,...raster,0x0a,0x0a,0x0a,0x0a];
+  const ex=[];
+  if($('dens').value)ex.push(0x1b,0x4e,0x04,parseInt($('dens').value));
+  if($('spd').value)ex.push(0x1b,0x4e,0x0d,parseInt($('spd').value));
+  if($('mode').value==='B')return [...phHead(),...ex,...raster,...PH_TAIL];
+  return [0x1b,0x40,...ex,...raster,0x0a,0x0a,0x0a,0x0a];
 }
 
 $('bText').onclick=()=>run(async()=>{
